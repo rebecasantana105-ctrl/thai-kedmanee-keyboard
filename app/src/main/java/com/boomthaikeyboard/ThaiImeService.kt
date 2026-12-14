@@ -96,7 +96,7 @@ class ThaiImeService : InputMethodService() {
             "ส" to "s", "ห" to "h", "ฬ" to "l", "อ" to "ʔ", "ฮ" to "h",
             "ะ" to "a", "ั" to "a", "า" to "aa", "ำ" to "am", "ิ" to "i", "ี" to "ii", "ึ" to "ue", "ื" to "uee",
             "ุ" to "u", "ู" to "uu", "เ" to "e", "แ" to "ae", "โ" to "o", "ใ" to "ai", "ไ" to "ai",
-            "็" to "curta", "่" to "mai ek", "้" to "mai tho", "๊" to "mai tri", "๋" to "mai chattawa", "ํ" to "n", "์" to "silencia"
+            "็" to "curta", "่" to "ek", "้" to "tho", "๊" to "tri", "๋" to "chat", "ํ" to "n", "์" to "sil."
         )
         private val vowelInfo = mapOf(
             "ะ" to "a · curta", "ั" to "a · curta", "า" to "aa · longa", "ำ" to "am · vogal + m",
@@ -206,10 +206,22 @@ class ThaiImeService : InputMethodService() {
                     canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
                     val value = if (english) row[c] else if (shifted) shiftedChars[r][c] else base[r][c]
                     val label = if (english) "" else roman[value].orEmpty()
-                    smallPaint.textSize = dp(9f)
+                    // Legenda curta e limitada à própria tecla: nunca invade as teclas vizinhas.
+                    smallPaint.textSize = dp(8f)
                     textPaint.textSize = dp(if (value.length > 1) 15f else 21f)
-                    if (label.isNotEmpty()) canvas.drawText(label, rect.centerX(), rect.top + dp(13f), smallPaint)
+                    canvas.save()
+                    canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
+                    if (label.isNotEmpty()) {
+                        var fittedLabel = label
+                        val maxLabelWidth = rect.width() - dp(5f)
+                        while (fittedLabel.isNotEmpty() && smallPaint.measureText(fittedLabel) > maxLabelWidth) {
+                            fittedLabel = fittedLabel.dropLast(1)
+                        }
+                        if (fittedLabel != label && fittedLabel.length >= 2) fittedLabel += "·"
+                        canvas.drawText(fittedLabel, rect.centerX(), rect.top + dp(13f), smallPaint)
+                    }
                     canvas.drawText(value, rect.centerX(), rect.top + if (label.isNotEmpty()) dp(35f) else dp(29f), textPaint)
+                    canvas.restore()
                 }
             }
             val y = height - bottomHeight
