@@ -1,12 +1,15 @@
 package com.boomthaikeyboard
 
 import android.inputmethodservice.InputMethodService
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
 import android.view.MotionEvent
+import android.net.Uri
 
 class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
@@ -27,6 +30,16 @@ class ThaiImeService : InputMethodService() {
         private var english = false
         private var phraseMode = false
         private var selectedCharacter = "ก"
+        private var typedWord = ""
+        private var suggestions = listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+        private var backgroundBitmap: Bitmap? = null
+        private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99211A2B.toInt() }
+        private val wordDictionary = listOf(
+            "สวัสดี", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
+            "รัก", "รักคุณ", "คิดถึง", "กิน", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
+            "多少钱", "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย"
+        )
 
         private data class Phrase(val thai: String, val pronunciation: String, val meaning: String)
         private val phrases = listOf(
@@ -91,7 +104,41 @@ class ThaiImeService : InputMethodService() {
         )
 
         private fun dp(v: Float) = v * resources.displayMetrics.density
-        private val headerHeight get() = dp(76f)
+        private val headerHeight get() = dp(100f)
+
+        init {
+            loadKeyboardBackground()
+        }
+
+        private fun loadKeyboardBackground() {
+            val uriText = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
+                .getString("background_uri", null) ?: return
+            try {
+                contentResolver.openInputStream(Uri.parse(uriText))?.use {
+                    backgroundBitmap = BitmapFactory.decodeStream(it)
+                }
+            } catch (_: Exception) { backgroundBitmap = null }
+        }
+
+        private fun refreshSuggestions() {
+            suggestions = if (typedWord.isBlank()) {
+                listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+            } else {
+                val matches = wordDictionary.filter { it.startsWith(typedWord, ignoreCase = false) && it != typedWord }
+                (matches + wordDictionary.filter { it.contains(typedWord) && it != typedWord })
+                    .distinct().take(3).let { if (it.isEmpty()) listOf("—", "—", "—") else it }
+            }
+        }
+
+        private fun acceptSuggestion(index: Int) {
+            val suggestion = suggestions.getOrNull(index) ?: return
+            if (suggestion == "—") return
+            if (typedWord.isNotEmpty()) currentInputConnection?.deleteSurroundingText(typedWord.length, 0)
+            currentInputConnection?.commitText(suggestion, 1)
+            typedWord = suggestion
+            refreshSuggestions()
+            invalidate()
+        }
         private val bottomHeight get() = dp(48f)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -102,6 +149,13 @@ class ThaiImeService : InputMethodService() {
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             canvas.drawColor(0xFF211A2B.toInt())
+            backgroundBitmap?.let { bitmap ->
+                val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
+                canvas.drawBitmap(bitmap, null, dst, photoPaint)
+                val opacity = getSharedPreferences("keyboard_settings", MODE_PRIVATE).getInt("overlay_alpha", 58)
+                overlayPaint.alpha = opacity.coerceIn(20, 90) * 255 / 100
+                canvas.drawRect(dst, overlayPaint)
+            }
             val pad = dp(4f)
             val tabH = dp(30f)
             val tabGap = dp(4f)
@@ -121,9 +175,20 @@ class ThaiImeService : InputMethodService() {
                     canvas.drawText(phrase.thai, rect.centerX(), rect.centerY() + dp(4f), textPaint)
                 }
             } else {
+                val suggestY = pad + tabH + dp(5f)
+                val gap = dp(4f)
+                val itemW = (width - pad * 2 - gap * 2) / 3f
+                suggestions.forEachIndexed { i, word ->
+                    val left = pad + i * (itemW + gap)
+                    val rect = RectF(left, suggestY, left + itemW, suggestY + dp(27f))
+                    canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
+                    textPaint.textSize = dp(12f)
+                    canvas.drawText(word, rect.centerX(), rect.centerY() + dp(4f), textPaint)
+                }
                 val detail = detailFor(selectedCharacter)
-                smallPaint.textSize = dp(11f)
-                canvas.drawText(detail, width / 2f, pad + tabH + dp(27f), smallPaint)
+                smallPaint.textSize = dp(10f)
+                val clipped = if (detail.length > 48) detail.take(45) + "…" else detail
+                canvas.drawText(clipped, width / 2f, pad + tabH + dp(48f), smallPaint)
             }
 
             val keyboardTop = headerHeight
@@ -148,11 +213,11 @@ class ThaiImeService : InputMethodService() {
                 }
             }
             val y = height - bottomHeight
-            drawSpecial(canvas, RectF(pad, y, pad + width * .17f, height - pad), "⇧")
-            drawSpecial(canvas, RectF(pad + width * .18f, y, pad + width * .31f, height - pad), "⌫")
-            drawSpecial(canvas, RectF(pad + width * .32f, y, pad + width * .48f, height - pad), if (english) "EN" else "TH")
-            drawSpecial(canvas, RectF(pad + width * .49f, y, pad + width * .83f, height - pad), "espaço")
-            drawSpecial(canvas, RectF(pad + width * .84f, y, width - pad, height - pad), "↵")
+            drawSpecial(canvas, RectF(pad, y, width * .17f, height - pad), "⇧")
+            drawSpecial(canvas, RectF(width * .18f, y, width * .33f, height - pad), "⌫")
+            drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "EN" else "TH")
+            drawSpecial(canvas, RectF(width * .50f, y, width * .83f, height - pad), "espaço")
+            drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "↵")
         }
 
         private fun detailFor(char: String): String {
@@ -197,20 +262,44 @@ class ThaiImeService : InputMethodService() {
                 phraseMode = x >= pad + half + tabGap
                 invalidate(); return true
             }
+            if (!phraseMode && y >= pad + tabH + dp(5f) && y < pad + tabH + dp(34f)) {
+                val gap = dp(4f)
+                val itemW = (width - pad * 2 - gap * 2) / 3f
+                val index = ((x - pad) / (itemW + gap)).toInt()
+                if (index in 0..2) acceptSuggestion(index)
+                return true
+            }
             if (phraseMode && y < headerHeight) {
                 val chipGap = dp(3f); val chipW = (width - pad * 2 - chipGap * 3) / 4f
                 val index = ((x - pad) / (chipW + chipGap)).toInt()
-                if (index in phrases.indices) currentInputConnection?.commitText(phrases[index].thai, 1)
+                if (index in phrases.indices) {
+                    currentInputConnection?.commitText(phrases[index].thai, 1)
+                    typedWord = ""
+                    refreshSuggestions()
+                }
+                invalidate()
                 return true
             }
             if (y >= height - bottomHeight) {
                 val fraction = x / width
                 when {
                     fraction < .18f -> shifted = !shifted
-                    fraction < .32f -> currentInputConnection?.deleteSurroundingText(1, 0)
-                    fraction < .49f -> english = !english
-                    fraction < .84f -> currentInputConnection?.commitText(" ", 1)
-                    else -> currentInputConnection?.commitText("\n", 1)
+                    fraction < .34f -> {
+                        currentInputConnection?.deleteSurroundingText(1, 0)
+                        if (typedWord.isNotEmpty()) typedWord = typedWord.dropLast(1)
+                        refreshSuggestions()
+                    }
+                    fraction < .50f -> english = !english
+                    fraction < .84f -> {
+                        currentInputConnection?.commitText(" ", 1)
+                        typedWord = ""
+                        refreshSuggestions()
+                    }
+                    else -> {
+                        currentInputConnection?.commitText("\n", 1)
+                        typedWord = ""
+                        refreshSuggestions()
+                    }
                 }
                 invalidate(); return true
             }
@@ -227,6 +316,10 @@ class ThaiImeService : InputMethodService() {
                 val output = if (english) row[column] else if (shifted) shiftedChars[r][column] else base[r][column]
                 if (!english) selectedCharacter = output
                 currentInputConnection?.commitText(output, 1)
+                if (!english && output.any { it in '\u0E00'..'\u0E7F' }) {
+                    typedWord += output
+                    refreshSuggestions()
+                }
                 if (shifted) shifted = false
                 invalidate()
             }
