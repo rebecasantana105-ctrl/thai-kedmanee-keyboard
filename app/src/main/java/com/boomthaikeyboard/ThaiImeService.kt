@@ -1,3 +1,4 @@
+
 package com.boomthaikeyboard
 
 import android.inputmethodservice.InputMethodService
@@ -9,26 +10,46 @@ import android.view.View
 import android.view.MotionEvent
 
 class ThaiImeService : InputMethodService() {
+
+    private data class Phrase(
+        val thai: String,
+        val pronunciation: String,
+        val meaning: String
+    )
+
     override fun onCreateInputView(): View = KedmaneeView()
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
-        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF7F4FA.toInt() }
+
+        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFF7F4FA.toInt()
+        }
+
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF241C2D.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
+            color = 0xFF241C2D.toInt()
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
         }
+
         private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8C6685.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
+            color = 0xFF8C6685.toInt()
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
         }
-        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDCC7E8.toInt() }
-        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEADCF2.toInt() }
-        private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF211A2B.toInt() }
+
+        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFDCC7E8.toInt()
+        }
+
+        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFEADCF2.toInt()
+        }
 
         private var shifted = false
         private var english = false
         private var phraseMode = false
         private var selectedCharacter = "ก"
 
-        private data class Phrase(val thai: String, val pronunciation: String, val meaning: String)
         private val phrases = listOf(
             Phrase("สวัสดี", "sà-wàt-dii", "Olá"),
             Phrase("ขอบคุณ", "khɔ̀ɔp-khun", "Obrigada / obrigado"),
@@ -42,12 +63,14 @@ class ThaiImeService : InputMethodService() {
             listOf("a","s","d","f","g","h","j","k","l",";","'"),
             listOf("z","x","c","v","b","n","m",",",".","/")
         )
+
         private val base = listOf(
             listOf("_","ๅ","/","-","ภ","ถ","ุ","ึ","ค","ต","จ","ข","ช"),
             listOf("ๆ","ไ","ำ","พ","ะ","ั","ี","ร","น","ย","บ","ล","ฃ"),
             listOf("ฟ","ห","ก","ด","เ","้","่","า","ส","ว","ง"),
             listOf("ผ","ป","แ","อ","ิ","ื","ท","ม","ใ","ฝ")
         )
+
         private val shiftedChars = listOf(
             listOf("%","+","๑","๒","๓","๔","ู","฿","๕","๖","๗","๘","๙"),
             listOf("๐","\"","ฎ","ฑ","ธ","ํ","๊","ณ","ฯ","ญ","ฐ",",","ฅ"),
@@ -56,180 +79,452 @@ class ThaiImeService : InputMethodService() {
         )
 
         private val consonants = mapOf(
-            "ก" to "Ko Kai|k|Média", "ข" to "Kho Khai|kh|Alta", "ฃ" to "Kho Khuat|kh|Alta (obsoleta)",
-            "ค" to "Kho Khwai|kh|Baixa", "ฅ" to "Kho Khon|kh|Baixa (obsoleta)", "ฆ" to "Kho Rakhang|kh|Baixa",
-            "ง" to "Ngo Ngu|ng|Baixa", "จ" to "Cho Chan|ch|Média", "ฉ" to "Cho Ching|ch|Alta",
-            "ช" to "Cho Chang|ch|Baixa", "ซ" to "So So|s|Baixa", "ฌ" to "Cho Choe|ch|Baixa",
-            "ญ" to "Yo Ying|y|Baixa", "ฎ" to "Do Chada|d|Média", "ฏ" to "To Patak|t|Média",
-            "ฐ" to "Tho Than|th|Alta", "ฑ" to "Tho Montho|th|Baixa", "ฒ" to "Tho Phuthao|th|Baixa",
-            "ณ" to "No Nen|n|Baixa", "ด" to "Do Dek|d|Média", "ต" to "To Tao|t|Média",
-            "ถ" to "Tho Thung|th|Alta", "ท" to "Tho Thahan|th|Baixa", "ธ" to "Tho Thong|th|Baixa",
-            "น" to "No Nu|n|Baixa", "บ" to "Bo Baimai|b|Média", "ป" to "Po Pla|p|Média",
-            "ผ" to "Pho Phueng|ph|Alta", "ฝ" to "Fo Fa|f|Alta", "พ" to "Pho Phan|ph|Baixa",
-            "ฟ" to "Fo Fan|f|Baixa", "ภ" to "Pho Samphao|ph|Baixa", "ม" to "Mo Ma|m|Baixa",
-            "ย" to "Yo Yak|y|Baixa", "ร" to "Ro Ruea|r|Baixa", "ล" to "Lo Ling|l|Baixa",
-            "ว" to "Wo Waen|w|Baixa", "ศ" to "So Sala|s|Alta", "ษ" to "So Ruesi|s|Alta",
-            "ส" to "So Suea|s|Alta", "ห" to "Ho Hip|h|Alta", "ฬ" to "Lo Chula|l|Baixa",
-            "อ" to "O Ang|ʔ|Média", "ฮ" to "Ho Nokhuk|h|Baixa"
-        )
-        private val roman = mapOf(
-            "ก" to "k", "ข" to "kh", "ฃ" to "kh", "ค" to "kh", "ฅ" to "kh", "ฆ" to "kh", "ง" to "ng",
-            "จ" to "ch", "ฉ" to "ch", "ช" to "ch", "ซ" to "s", "ฌ" to "ch", "ญ" to "y", "ฎ" to "d", "ฏ" to "t",
-            "ฐ" to "th", "ฑ" to "th", "ฒ" to "th", "ณ" to "n", "ด" to "d", "ต" to "t", "ถ" to "th", "ท" to "th",
-            "ธ" to "th", "น" to "n", "บ" to "b", "ป" to "p", "ผ" to "ph", "ฝ" to "f", "พ" to "ph", "ฟ" to "f",
-            "ภ" to "ph", "ม" to "m", "ย" to "y", "ร" to "r", "ล" to "l", "ว" to "w", "ศ" to "s", "ษ" to "s",
-            "ส" to "s", "ห" to "h", "ฬ" to "l", "อ" to "ʔ", "ฮ" to "h",
-            "ะ" to "a", "ั" to "a", "า" to "aa", "ำ" to "am", "ิ" to "i", "ี" to "ii", "ึ" to "ue", "ื" to "uee",
-            "ุ" to "u", "ู" to "uu", "เ" to "e", "แ" to "ae", "โ" to "o", "ใ" to "ai", "ไ" to "ai",
-            "็" to "curta", "่" to "mai ek", "้" to "mai tho", "๊" to "mai tri", "๋" to "mai chattawa", "ํ" to "n", "์" to "silencia"
-        )
-        private val vowelInfo = mapOf(
-            "ะ" to "a · curta", "ั" to "a · curta", "า" to "aa · longa", "ำ" to "am · vogal + m",
-            "ิ" to "i · curta", "ี" to "ii · longa", "ึ" to "ue · curta", "ื" to "uee · longa",
-            "ุ" to "u · curta", "ู" to "uu · longa", "เ" to "e · geralmente longa em เ-", "แ" to "ae · geralmente longa em แ-",
-            "โ" to "o · geralmente longa em โ-", "ใ" to "ai · forma ใ-", "ไ" to "ai · forma ไ-"
+            "ก" to "Ko Kai|k|Média",
+            "ข" to "Kho Khai|kh|Alta",
+            "ฃ" to "Kho Khuat|kh|Alta (obsoleta)",
+            "ค" to "Kho Khwai|kh|Baixa",
+            "ฅ" to "Kho Khon|kh|Baixa (obsoleta)",
+            "ฆ" to "Kho Rakhang|kh|Baixa",
+            "ง" to "Ngo Ngu|ng|Baixa",
+            "จ" to "Cho Chan|ch|Média",
+            "ฉ" to "Cho Ching|ch|Alta",
+            "ช" to "Cho Chang|ch|Baixa",
+            "ซ" to "So So|s|Baixa",
+            "ฌ" to "Cho Choe|ch|Baixa",
+            "ญ" to "Yo Ying|y|Baixa",
+            "ฎ" to "Do Chada|d|Média",
+            "ฏ" to "To Patak|t|Média",
+            "ฐ" to "Tho Than|th|Alta",
+            "ฑ" to "Tho Montho|th|Baixa",
+            "ฒ" to "Tho Phuthao|th|Baixa",
+            "ณ" to "No Nen|n|Baixa",
+            "ด" to "Do Dek|d|Média",
+            "ต" to "To Tao|t|Média",
+            "ถ" to "Tho Thung|th|Alta",
+            "ท" to "Tho Thahan|th|Baixa",
+            "ธ" to "Tho Thong|th|Baixa",
+            "น" to "No Nu|n|Baixa",
+            "บ" to "Bo Baimai|b|Média",
+            "ป" to "Po Pla|p|Média",
+            "ผ" to "Pho Phueng|ph|Alta",
+            "ฝ" to "Fo Fa|f|Alta",
+            "พ" to "Pho Phan|ph|Baixa",
+            "ฟ" to "Fo Fan|f|Baixa",
+            "ภ" to "Pho Samphao|ph|Baixa",
+            "ม" to "Mo Ma|m|Baixa",
+            "ย" to "Yo Yak|y|Baixa",
+            "ร" to "Ro Ruea|r|Baixa",
+            "ล" to "Lo Ling|l|Baixa",
+            "ว" to "Wo Waen|w|Baixa",
+            "ศ" to "So Sala|s|Alta",
+            "ษ" to "So Ruesi|s|Alta",
+            "ส" to "So Suea|s|Alta",
+            "ห" to "Ho Hip|h|Alta",
+            "ฬ" to "Lo Chula|l|Baixa",
+            "อ" to "O Ang|ʔ|Média",
+            "ฮ" to "Ho Nokhuk|h|Baixa"
         )
 
-        private fun dp(v: Float) = v * resources.displayMetrics.density
+        private val roman = mapOf(
+            "ก" to "k", "ข" to "kh", "ฃ" to "kh",
+            "ค" to "kh", "ฅ" to "kh", "ฆ" to "kh",
+            "ง" to "ng", "จ" to "ch", "ฉ" to "ch",
+            "ช" to "ch", "ซ" to "s", "ฌ" to "ch",
+            "ญ" to "y", "ฎ" to "d", "ฏ" to "t",
+            "ฐ" to "th", "ฑ" to "th", "ฒ" to "th",
+            "ณ" to "n", "ด" to "d", "ต" to "t",
+            "ถ" to "th", "ท" to "th", "ธ" to "th",
+            "น" to "n", "บ" to "b", "ป" to "p",
+            "ผ" to "ph", "ฝ" to "f", "พ" to "ph",
+            "ฟ" to "f", "ภ" to "ph", "ม" to "m",
+            "ย" to "y", "ร" to "r", "ล" to "l",
+            "ว" to "w", "ศ" to "s", "ษ" to "s",
+            "ส" to "s", "ห" to "h", "ฬ" to "l",
+            "อ" to "ʔ", "ฮ" to "h",
+            "ะ" to "a", "ั" to "a", "า" to "aa",
+            "ำ" to "am", "ิ" to "i", "ี" to "ii",
+            "ึ" to "ue", "ื" to "uee", "ุ" to "u",
+            "ู" to "uu", "เ" to "e", "แ" to "ae",
+            "โ" to "o", "ใ" to "ai", "ไ" to "ai",
+            "็" to "curta", "่" to "mai ek",
+            "้" to "mai tho", "๊" to "mai tri",
+            "๋" to "mai chattawa", "ํ" to "n",
+            "์" to "silencia"
+        )
+
+        private val vowelInfo = mapOf(
+            "ะ" to "a · curta",
+            "ั" to "a · curta",
+            "า" to "aa · longa",
+            "ำ" to "am · vogal + m",
+            "ิ" to "i · curta",
+            "ี" to "ii · longa",
+            "ึ" to "ue · curta",
+            "ื" to "uee · longa",
+            "ุ" to "u · curta",
+            "ู" to "uu · longa",
+            "เ" to "e · geralmente longa em เ-",
+            "แ" to "ae · geralmente longa em แ-",
+            "โ" to "o · geralmente longa em โ-",
+            "ใ" to "ai · forma ใ-",
+            "ไ" to "ai · forma ไ-"
+        )
+
+        private fun dp(v: Float) =
+            v * resources.displayMetrics.density
+
         private val headerHeight get() = dp(76f)
         private val bottomHeight get() = dp(48f)
 
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        override fun onMeasure(
+            widthMeasureSpec: Int,
+            heightMeasureSpec: Int
+        ) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
-            setMeasuredDimension(width, resolveSize(dp(390f).toInt(), heightMeasureSpec))
+            setMeasuredDimension(
+                width,
+                resolveSize(dp(390f).toInt(), heightMeasureSpec)
+            )
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             canvas.drawColor(0xFF211A2B.toInt())
+
             val pad = dp(4f)
             val tabH = dp(30f)
             val tabGap = dp(4f)
             val half = (width - pad * 2 - tabGap) / 2f
-            drawHeaderButton(canvas, RectF(pad, pad, pad + half, pad + tabH), "LETRAS", !phraseMode)
-            drawHeaderButton(canvas, RectF(pad + half + tabGap, pad, width - pad, pad + tabH), "FRASES", phraseMode)
+
+            drawHeaderButton(
+                canvas,
+                RectF(pad, pad, pad + half, pad + tabH),
+                "LETRAS",
+                !phraseMode
+            )
+
+            drawHeaderButton(
+                canvas,
+                RectF(
+                    pad + half + tabGap,
+                    pad,
+                    width - pad,
+                    pad + tabH
+                ),
+                "FRASES",
+                phraseMode
+            )
 
             if (phraseMode) {
                 val chipY = pad + tabH + dp(5f)
                 val chipGap = dp(3f)
-                val chipW = (width - pad * 2 - chipGap * 3) / 4f
+                val chipW =
+                    (width - pad * 2 - chipGap * 3) / 4f
+
                 phrases.forEachIndexed { i, phrase ->
                     val left = pad + i * (chipW + chipGap)
-                    val rect = RectF(left, chipY, left + chipW, chipY + dp(34f))
-                    canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
+                    val rect = RectF(
+                        left,
+                        chipY,
+                        left + chipW,
+                        chipY + dp(34f)
+                    )
+
+                    canvas.drawRoundRect(
+                        rect,
+                        dp(6f),
+                        dp(6f),
+                        selectedPaint
+                    )
+
                     textPaint.textSize = dp(13f)
-                    canvas.drawText(phrase.thai, rect.centerX(), rect.centerY() + dp(4f), textPaint)
+                    canvas.drawText(
+                        phrase.thai,
+                        rect.centerX(),
+                        rect.centerY() + dp(4f),
+                        textPaint
+                    )
                 }
             } else {
                 val detail = detailFor(selectedCharacter)
                 smallPaint.textSize = dp(11f)
-                canvas.drawText(detail, width / 2f, pad + tabH + dp(27f), smallPaint)
+                canvas.drawText(
+                    detail,
+                    width / 2f,
+                    pad + tabH + dp(27f),
+                    smallPaint
+                )
             }
 
             val keyboardTop = headerHeight
             val keyboardBottom = height - bottomHeight - pad
             val rowH = (keyboardBottom - keyboardTop) / 4f
             val keyGap = dp(4f)
+
             for (r in rows.indices) {
                 val row = rows[r]
-                val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
+                val offset = when (r) {
+                    1 -> dp(5f)
+                    2 -> dp(15f)
+                    3 -> dp(28f)
+                    else -> 0f
+                }
+
                 val usable = width - pad * 2 - offset
-                val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
+                val keyWidth =
+                    (usable - keyGap * (row.size - 1)) / row.size
+
                 for (c in row.indices) {
                     val left = pad + offset + c * (keyWidth + keyGap)
-                    val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
-                    canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
-                    val value = if (english) row[c] else if (shifted) shiftedChars[r][c] else base[r][c]
-                    val label = if (english) "" else roman[value].orEmpty()
+
+                    val rect = RectF(
+                        left,
+                        keyboardTop + r * rowH,
+                        left + keyWidth,
+                        keyboardTop + r * rowH + rowH * .96f
+                    )
+
+                    canvas.drawRoundRect(
+                        rect,
+                        dp(6f),
+                        dp(6f),
+                        keyPaint
+                    )
+
+                    val value =
+                        if (english) row[c]
+                        else if (shifted) shiftedChars[r][c]
+                        else base[r][c]
+
+                    val label =
+                        if (english) "" else roman[value].orEmpty()
+
                     smallPaint.textSize = dp(9f)
-                    textPaint.textSize = dp(if (value.length > 1) 15f else 21f)
-                    if (label.isNotEmpty()) canvas.drawText(label, rect.centerX(), rect.top + dp(13f), smallPaint)
-                    canvas.drawText(value, rect.centerX(), rect.top + if (label.isNotEmpty()) dp(35f) else dp(29f), textPaint)
+                    textPaint.textSize =
+                        dp(if (value.length > 1) 15f else 21f)
+
+                    if (label.isNotEmpty()) {
+                        canvas.drawText(
+                            label,
+                            rect.centerX(),
+                            rect.top + dp(13f),
+                            smallPaint
+                        )
+                    }
+
+                    canvas.drawText(
+                        value,
+                        rect.centerX(),
+                        rect.top + if (label.isNotEmpty()) dp(35f) else dp(29f),
+                        textPaint
+                    )
                 }
             }
+
             val y = height - bottomHeight
-            drawSpecial(canvas, RectF(pad, y, pad + width * .17f, height - pad), "⇧")
-            drawSpecial(canvas, RectF(pad + width * .18f, y, pad + width * .31f, height - pad), "⌫")
-            drawSpecial(canvas, RectF(pad + width * .32f, y, pad + width * .48f, height - pad), if (english) "EN" else "TH")
-            drawSpecial(canvas, RectF(pad + width * .49f, y, pad + width * .83f, height - pad), "espaço")
-            drawSpecial(canvas, RectF(pad + width * .84f, y, width - pad, height - pad), "↵")
+
+            drawSpecial(
+                canvas,
+                RectF(pad, y, pad + width * .17f, height - pad),
+                "⇧"
+            )
+
+            drawSpecial(
+                canvas,
+                RectF(pad + width * .18f, y, pad + width * .31f, height - pad),
+                "⌫"
+            )
+
+            drawSpecial(
+                canvas,
+                RectF(pad + width * .32f, y, pad + width * .48f, height - pad),
+                if (english) "EN" else "TH"
+            )
+
+            drawSpecial(
+                canvas,
+                RectF(pad + width * .49f, y, pad + width * .83f, height - pad),
+                "espaço"
+            )
+
+            drawSpecial(
+                canvas,
+                RectF(pad + width * .84f, y, width - pad, height - pad),
+                "↵"
+            )
         }
 
         private fun detailFor(char: String): String {
             val consonant = consonants[char]
+
             if (consonant != null) {
                 val p = consonant.split("|")
                 return "$char  ·  ${p[0]}  ·  ${p[1]}  ·  classe ${p[2]}"
             }
+
             val vowel = vowelInfo[char]
-            if (vowel != null) return "$char  ·  $vowel"
-            val sign = when (char) {
+
+            if (vowel != null) {
+                return "$char  ·  $vowel"
+            }
+
+            return when (char) {
                 "่" -> "่ · mai ek (marca de tom)"
                 "้" -> "้ · mai tho (marca de tom)"
                 "๊" -> "๊ · mai tri (marca de tom)"
                 "๋" -> "๋ · mai chattawa (marca de tom)"
-                "์" -> "์ · thanthakhat (indica letra não pronunciada)"
-                "็" -> "็ · mai taikhu (marca vogal curta em certas grafias)"
+                "์" -> "์ · thanthakhat (letra não pronunciada)"
+                "็" -> "็ · mai taikhu (marca de vogal curta)"
                 else -> "$char · sinal / caractere auxiliar"
             }
-            return sign
         }
 
-        private fun drawHeaderButton(canvas: Canvas, rect: RectF, label: String, active: Boolean) {
-            canvas.drawRoundRect(rect, dp(7f), dp(7f), if (active) selectedPaint else specialPaint)
+        private fun drawHeaderButton(
+            canvas: Canvas,
+            rect: RectF,
+            label: String,
+            active: Boolean
+        ) {
+            canvas.drawRoundRect(
+                rect,
+                dp(7f),
+                dp(7f),
+                if (active) selectedPaint else specialPaint
+            )
+
             textPaint.textSize = dp(11f)
-            textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            canvas.drawText(label, rect.centerX(), rect.centerY() + dp(4f), textPaint)
-            textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            textPaint.typeface =
+                Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
+            canvas.drawText(
+                label,
+                rect.centerX(),
+                rect.centerY() + dp(4f),
+                textPaint
+            )
+
+            textPaint.typeface =
+                Typeface.create("sans-serif", Typeface.NORMAL)
         }
 
-        private fun drawSpecial(canvas: Canvas, rect: RectF, label: String) {
-            canvas.drawRoundRect(rect, dp(6f), dp(6f), specialPaint)
-            textPaint.textSize = dp(if (label == "espaço") 12f else 17f)
-            canvas.drawText(label, rect.centerX(), rect.centerY() + dp(6f), textPaint)
+        private fun drawSpecial(
+            canvas: Canvas,
+            rect: RectF,
+            label: String
+        ) {
+            canvas.drawRoundRect(
+                rect,
+                dp(6f),
+                dp(6f),
+                specialPaint
+            )
+
+            textPaint.textSize =
+                dp(if (label == "espaço") 12f else 17f)
+
+            canvas.drawText(
+                label,
+                rect.centerX(),
+                rect.centerY() + dp(6f),
+                textPaint
+            )
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.action != MotionEvent.ACTION_UP) return true
-            val x = event.x; val y = event.y; val pad = dp(4f)
-            val tabH = dp(30f); val tabGap = dp(4f); val half = (width - pad * 2 - tabGap) / 2f
+
+            val x = event.x
+            val y = event.y
+            val pad = dp(4f)
+
+            val tabH = dp(30f)
+            val tabGap = dp(4f)
+            val half = (width - pad * 2 - tabGap) / 2f
+
             if (y < pad + tabH + dp(5f)) {
                 phraseMode = x >= pad + half + tabGap
-                invalidate(); return true
-            }
-            if (phraseMode && y < headerHeight) {
-                val chipGap = dp(3f); val chipW = (width - pad * 2 - chipGap * 3) / 4f
-                val index = ((x - pad) / (chipW + chipGap)).toInt()
-                if (index in phrases.indices) currentInputConnection?.commitText(phrases[index].thai, 1)
+                invalidate()
                 return true
             }
+
+            if (phraseMode && y < headerHeight) {
+                val chipGap = dp(3f)
+                val chipW =
+                    (width - pad * 2 - chipGap * 3) / 4f
+
+                val index =
+                    ((x - pad) / (chipW + chipGap)).toInt()
+
+                if (index in phrases.indices) {
+                    currentInputConnection?.commitText(
+                        phrases[index].thai,
+                        1
+                    )
+                }
+
+                return true
+            }
+
             if (y >= height - bottomHeight) {
                 val fraction = x / width
+
                 when {
                     fraction < .18f -> shifted = !shifted
-                    fraction < .32f -> currentInputConnection?.deleteSurroundingText(1, 0)
+                    fraction < .32f ->
+                        currentInputConnection?.deleteSurroundingText(1, 0)
                     fraction < .49f -> english = !english
-                    fraction < .84f -> currentInputConnection?.commitText(" ", 1)
-                    else -> currentInputConnection?.commitText("\n", 1)
+                    fraction < .84f ->
+                        currentInputConnection?.commitText(" ", 1)
+                    else ->
+                        currentInputConnection?.commitText("\n", 1)
                 }
-                invalidate(); return true
+
+                invalidate()
+                return true
             }
+
             val keyboardTop = headerHeight
             val keyboardBottom = height - bottomHeight - pad
             val rowH = (keyboardBottom - keyboardTop) / 4f
-            val r = ((y - keyboardTop) / rowH).toInt().coerceIn(0, 3)
+
+            val r = ((y - keyboardTop) / rowH)
+                .toInt()
+                .coerceIn(0, 3)
+
             val row = rows[r]
-            val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
-            val keyGap = dp(4f); val usable = width - pad * 2 - offset
-            val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
-            val column = ((x - pad - offset) / (keyWidth + keyGap)).toInt()
+
+            val offset = when (r) {
+                1 -> dp(5f)
+                2 -> dp(15f)
+                3 -> dp(28f)
+                else -> 0f
+            }
+
+            val keyGap = dp(4f)
+            val usable = width - pad * 2 - offset
+            val keyWidth =
+                (usable - keyGap * (row.size - 1)) / row.size
+
+            val column =
+                ((x - pad - offset) / (keyWidth + keyGap)).toInt()
+
             if (column in row.indices) {
-                val output = if (english) row[column] else if (shifted) shiftedChars[r][column] else base[r][column]
-                if (!english) selectedCharacter = output
+                val output =
+                    if (english) row[column]
+                    else if (shifted) shiftedChars[r][column]
+                    else base[r][column]
+
+                if (!english) {
+                    selectedCharacter = output
+                }
+
                 currentInputConnection?.commitText(output, 1)
+
                 if (shifted) shifted = false
+
                 invalidate()
             }
+
             return true
         }
     }
