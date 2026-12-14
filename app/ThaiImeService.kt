@@ -18,16 +18,16 @@ class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
-        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8F7F4FA.toInt() }
+        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF241C2D.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
+            color = 0xFF202124.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
         private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8C6685.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
+            color = 0xFF5F6368.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
-        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC8DCC7E8.toInt() }
-        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC8EADCF2.toInt() }
-        private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF211A2B.toInt() }
+        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3D7DC.toInt() }
+        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAED.toInt() }
+        private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDADCE0.toInt() }
 
         private var shifted = false
         private var english = false
@@ -35,13 +35,31 @@ class ThaiImeService : InputMethodService() {
         private var selectedCharacter = "ก"
         private var typedWord = ""
         private var suggestions = listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+        private var previousWord = ""
+        private val predictionPrefs by lazy {
+            getSharedPreferences("keyboard_predictions", MODE_PRIVATE)
+        }
         private var backgroundBitmap: Bitmap? = null
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30211A2B.toInt() }
-        private val wordDictionary = listOf(
-            "สวัสดี", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
-            "รัก", "รักคุณ", "คิดถึง", "กิน", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
-            "多少钱", "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย"
+        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18000000.toInt() }
+        private val thaiDictionary = listOf(
+            "สวัสดี", "สบาย", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
+            "รัก", "รักคุณ", "คิดถึง", "กิน", "กินข้าว", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
+            "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย", "ภาษา", "ไทย",
+            "เรียน", "ทำงาน", "บ้าน", "เพื่อน", "ดี", "มาก", "ได้", "แล้ว", "ไหม", "ค่ะ", "ครับ"
+        )
+        private val portugueseDictionary = listOf(
+            "a", "agora", "ainda", "amanhã", "amor", "aqui", "bem", "bom", "boa", "casa", "com", "como",
+            "coração", "de", "dia", "diva", "do", "ela", "ele", "em", "então", "está", "estou", "eu",
+            "faz", "foi", "gosto", "hoje", "isso", "mais", "mas", "me", "mesmo", "minha", "muito",
+            "não", "nao", "nós", "obrigada", "obrigado", "oi", "olá", "ola", "onde", "para", "porque",
+            "por", "que", "queria", "quero", "se", "sempre", "sim", "sobre", "também", "tambem", "te",
+            "tudo", "um", "uma", "vai", "você", "voces", "vocês", "vou"
+        )
+        private val nextWordHints = mapOf(
+            "eu" to listOf("vou", "quero", "gosto"), "você" to listOf(" está", " pode", " vai"),
+            "voce" to listOf(" está", " pode", " vai"), "muito" to listOf(" bom", " obrigada", " obrigada"),
+            "สวัสดี" to listOf("ค่ะ", "ครับ", "คุณ"), "ขอบคุณ" to listOf("ค่ะ", "ครับ", "มาก")
         )
 
         private val phrases = listOf(
@@ -123,13 +141,51 @@ class ThaiImeService : InputMethodService() {
         }
 
         private fun refreshSuggestions() {
-            suggestions = if (typedWord.isBlank()) {
-                listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
-            } else {
-                val matches = wordDictionary.filter { it.startsWith(typedWord, ignoreCase = false) && it != typedWord }
-                (matches + wordDictionary.filter { it.contains(typedWord) && it != typedWord })
-                    .distinct().take(3).let { if (it.isEmpty()) listOf("—", "—", "—") else it }
+            val dictionary = if (english) portugueseDictionary else thaiDictionary
+            val typed = typedWord.trim()
+            if (typed.isEmpty()) {
+                val hints = nextWordHints[previousWord.lowercase()]
+                suggestions = if (hints != null) hints else if (english) listOf("Olá", "Tudo", "Você") else listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+                return
             }
+
+            val learned = predictionPrefs.all
+                .filterKeys { it.startsWith(if (english) "pt_word_" else "th_word_") }
+                .mapKeys { it.key.substringAfter(if (english) "pt_word_" else "th_word_") }
+            val prefixMatches = dictionary.filter { it.startsWith(typed, ignoreCase = true) && !it.equals(typed, true) }
+            val fuzzyMatches = if (prefixMatches.size >= 3 || typed.length < 3) emptyList() else
+                dictionary.filter { !it.equals(typed, true) && editDistance(it, typed) <= 1 }
+            val ranked = (prefixMatches + fuzzyMatches).distinct().sortedWith(
+                compareByDescending<String> { learned[it] as? Int ?: 0 }
+                    .thenBy { if (it.startsWith(typed, true)) 0 else 1 }
+                    .thenBy { it.length }
+            )
+            suggestions = ranked.take(3).let { if (it.isEmpty()) listOf("—", "—", "—") else it }
+        }
+
+        private fun editDistance(a: String, b: String): Int {
+            if (kotlin.math.abs(a.length - b.length) > 1) return 2
+            var previous = IntArray(b.length + 1) { it }
+            for (i in a.indices) {
+                val current = IntArray(b.length + 1)
+                current[0] = i + 1
+                for (j in b.indices) {
+                    val cost = if (a[i].equals(b[j], true)) 0 else 1
+                    current[j + 1] = minOf(current[j] + 1, previous[j + 1] + 1, previous[j] + cost)
+                }
+                previous = current
+            }
+            return previous[b.length]
+        }
+
+        private fun rememberWord(word: String) {
+            val cleanWord = word.trim()
+            if (cleanWord.isBlank()) return
+            val prefix = if (english) "pt_word_" else "th_word_"
+            val key = prefix + cleanWord
+            val count = predictionPrefs.getInt(key, 0)
+            predictionPrefs.edit().putInt(key, (count + 1).coerceAtMost(1000)).apply()
+            previousWord = cleanWord.lowercase()
         }
 
         private fun acceptSuggestion(index: Int) {
@@ -137,7 +193,8 @@ class ThaiImeService : InputMethodService() {
             if (suggestion == "—") return
             if (typedWord.isNotEmpty()) currentInputConnection?.deleteSurroundingText(typedWord.length, 0)
             currentInputConnection?.commitText(suggestion, 1)
-            typedWord = suggestion
+            rememberWord(suggestion)
+            typedWord = ""
             refreshSuggestions()
             invalidate()
         }
@@ -150,7 +207,7 @@ class ThaiImeService : InputMethodService() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            canvas.drawColor(0xFF211A2B.toInt())
+            canvas.drawColor(0xFFDADCE0.toInt())
             backgroundBitmap?.let { bitmap ->
                 val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
                 canvas.drawBitmap(bitmap, null, dst, photoPaint)
@@ -205,24 +262,31 @@ class ThaiImeService : InputMethodService() {
                     val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
                     canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
                     val value = keyOutput(r, c)
-                    val label = keyLabel(r, c, value)
-                    // As teclas exibem romanização, nunca o caractere tailandês grande.
                     canvas.save()
                     canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
-                    if (r == 0 && c in 1..10 && !english && !shifted) {
-                        smallPaint.textSize = dp(8f)
-                        smallPaint.color = 0xFF8C6685.toInt()
-                        canvas.drawText(row[c], rect.centerX(), rect.top + dp(10f), smallPaint)
+
+                    // O algarismo ocidental fica pequeno acima da tecla que representa o número tailandês.
+                    if (r == 0 && c in 1..10 && !english) {
+                        smallPaint.textSize = dp(9f)
+                        smallPaint.color = 0xFF5F6368.toInt()
+                        canvas.drawText(rows[r][c], rect.centerX(), rect.top + dp(11f), smallPaint)
                     }
-                    textPaint.textSize = dp(15f)
-                    textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    val maxLabelWidth = rect.width() - dp(5f)
-                    var fittedLabel = label
-                    while (fittedLabel.isNotEmpty() && textPaint.measureText(fittedLabel) > maxLabelWidth) {
-                        fittedLabel = fittedLabel.dropLast(1)
+
+                    if (english) {
+                        textPaint.textSize = dp(17f)
+                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(6f), textPaint)
+                    } else {
+                        val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
+                        if (romanLabel.isNotEmpty()) {
+                            smallPaint.textSize = dp(8f)
+                            smallPaint.color = 0xFF5F6368.toInt()
+                            canvas.drawText(romanLabel, rect.centerX(), rect.top + dp(12f), smallPaint)
+                        }
+                        textPaint.textSize = dp(19f)
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(7f), textPaint)
                     }
-                    if (fittedLabel != label && fittedLabel.length >= 2) fittedLabel += "·"
-                    canvas.drawText(fittedLabel, rect.centerX(), rect.centerY() + if (r == 0 && c in 1..10 && !english && !shifted) dp(8f) else dp(5f), textPaint)
                     textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     canvas.restore()
                 }
@@ -230,7 +294,7 @@ class ThaiImeService : InputMethodService() {
             val y = height - bottomHeight
             drawSpecial(canvas, RectF(pad, y, width * .17f, height - pad), "⇧")
             drawSpecial(canvas, RectF(width * .18f, y, width * .33f, height - pad), "⌫")
-            drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "EN" else "TH")
+            drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "PT-BR" else "TH")
             drawSpecial(canvas, RectF(width * .50f, y, width * .83f, height - pad), "espaço")
             drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "↵")
         }
@@ -355,15 +419,23 @@ class ThaiImeService : InputMethodService() {
                         if (typedWord.isNotEmpty()) typedWord = typedWord.dropLast(1)
                         refreshSuggestions()
                     }
-                    fraction < .50f -> english = !english
+                    fraction < .50f -> {
+                        english = !english
+                        typedWord = ""
+                        previousWord = ""
+                        refreshSuggestions()
+                    }
                     fraction < .84f -> {
+                        rememberWord(typedWord)
                         currentInputConnection?.commitText(" ", 1)
                         typedWord = ""
                         refreshSuggestions()
                     }
                     else -> {
+                        rememberWord(typedWord)
                         currentInputConnection?.commitText("\n", 1)
                         typedWord = ""
+                        previousWord = ""
                         refreshSuggestions()
                     }
                 }
@@ -382,8 +454,12 @@ class ThaiImeService : InputMethodService() {
                 val output = keyOutput(r, column)
                 if (!english) selectedCharacter = output
                 currentInputConnection?.commitText(output, 1)
-                if (!english && output.any { it in '\u0E00'..'\u0E7F' }) {
+                if (output.any { it.isLetter() || it in '\u0E00'..'\u0E7F' }) {
                     typedWord += output
+                    refreshSuggestions()
+                } else if (output.isNotBlank()) {
+                    rememberWord(typedWord)
+                    typedWord = ""
                     refreshSuggestions()
                 }
                 if (shifted) shifted = false

@@ -18,16 +18,16 @@ class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
-        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8F7F4FA.toInt() }
+        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF241C2D.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
+            color = 0xFF202124.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
         private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF8C6685.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
+            color = 0xFF5F6368.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
-        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC8DCC7E8.toInt() }
-        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC8EADCF2.toInt() }
-        private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF211A2B.toInt() }
+        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3D7DC.toInt() }
+        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAED.toInt() }
+        private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDADCE0.toInt() }
 
         private var shifted = false
         private var english = false
@@ -41,7 +41,7 @@ class ThaiImeService : InputMethodService() {
         }
         private var backgroundBitmap: Bitmap? = null
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30211A2B.toInt() }
+        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18000000.toInt() }
         private val thaiDictionary = listOf(
             "สวัสดี", "สบาย", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
             "รัก", "รักคุณ", "คิดถึง", "กิน", "กินข้าว", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
@@ -207,7 +207,7 @@ class ThaiImeService : InputMethodService() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            canvas.drawColor(0xFF211A2B.toInt())
+            canvas.drawColor(0xFFDADCE0.toInt())
             backgroundBitmap?.let { bitmap ->
                 val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
                 canvas.drawBitmap(bitmap, null, dst, photoPaint)
@@ -262,24 +262,31 @@ class ThaiImeService : InputMethodService() {
                     val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
                     canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
                     val value = keyOutput(r, c)
-                    val label = keyLabel(r, c, value)
-                    // As teclas exibem romanização, nunca o caractere tailandês grande.
                     canvas.save()
                     canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
-                    if (r == 0 && c in 1..10 && !english && !shifted) {
-                        smallPaint.textSize = dp(8f)
-                        smallPaint.color = 0xFF8C6685.toInt()
-                        canvas.drawText(row[c], rect.centerX(), rect.top + dp(10f), smallPaint)
+
+                    // O algarismo ocidental fica pequeno acima da tecla que representa o número tailandês.
+                    if (r == 0 && c in 1..10 && !english) {
+                        smallPaint.textSize = dp(9f)
+                        smallPaint.color = 0xFF5F6368.toInt()
+                        canvas.drawText(rows[r][c], rect.centerX(), rect.top + dp(11f), smallPaint)
                     }
-                    textPaint.textSize = dp(15f)
-                    textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    val maxLabelWidth = rect.width() - dp(5f)
-                    var fittedLabel = label
-                    while (fittedLabel.isNotEmpty() && textPaint.measureText(fittedLabel) > maxLabelWidth) {
-                        fittedLabel = fittedLabel.dropLast(1)
+
+                    if (english) {
+                        textPaint.textSize = dp(17f)
+                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(6f), textPaint)
+                    } else {
+                        val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
+                        if (romanLabel.isNotEmpty()) {
+                            smallPaint.textSize = dp(8f)
+                            smallPaint.color = 0xFF5F6368.toInt()
+                            canvas.drawText(romanLabel, rect.centerX(), rect.top + dp(12f), smallPaint)
+                        }
+                        textPaint.textSize = dp(19f)
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(7f), textPaint)
                     }
-                    if (fittedLabel != label && fittedLabel.length >= 2) fittedLabel += "·"
-                    canvas.drawText(fittedLabel, rect.centerX(), rect.centerY() + if (r == 0 && c in 1..10 && !english && !shifted) dp(8f) else dp(5f), textPaint)
                     textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     canvas.restore()
                 }
