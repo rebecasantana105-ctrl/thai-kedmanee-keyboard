@@ -261,23 +261,26 @@ class ThaiImeService : InputMethodService() {
                     val left = pad + offset + c * (keyWidth + keyGap)
                     val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
                     canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
-                    val value = if (english) row[c] else if (shifted) shiftedChars[r][c] else base[r][c]
-                    val label = if (english) "" else roman[value].orEmpty()
-                    // Legenda curta e limitada à própria tecla: nunca invade as teclas vizinhas.
-                    smallPaint.textSize = dp(8f)
-                    textPaint.textSize = dp(if (value.length > 1) 15f else 21f)
+                    val value = keyOutput(r, c)
+                    val label = keyLabel(r, c, value)
+                    // As teclas exibem romanização, nunca o caractere tailandês grande.
                     canvas.save()
                     canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
-                    if (label.isNotEmpty()) {
-                        var fittedLabel = label
-                        val maxLabelWidth = rect.width() - dp(5f)
-                        while (fittedLabel.isNotEmpty() && smallPaint.measureText(fittedLabel) > maxLabelWidth) {
-                            fittedLabel = fittedLabel.dropLast(1)
-                        }
-                        if (fittedLabel != label && fittedLabel.length >= 2) fittedLabel += "·"
-                        canvas.drawText(fittedLabel, rect.centerX(), rect.top + dp(13f), smallPaint)
+                    if (r == 0 && c in 1..10 && !english && !shifted) {
+                        smallPaint.textSize = dp(8f)
+                        smallPaint.color = 0xFF8C6685.toInt()
+                        canvas.drawText(row[c], rect.centerX(), rect.top + dp(10f), smallPaint)
                     }
-                    canvas.drawText(value, rect.centerX(), rect.top + if (label.isNotEmpty()) dp(35f) else dp(29f), textPaint)
+                    textPaint.textSize = dp(15f)
+                    textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    val maxLabelWidth = rect.width() - dp(5f)
+                    var fittedLabel = label
+                    while (fittedLabel.isNotEmpty() && textPaint.measureText(fittedLabel) > maxLabelWidth) {
+                        fittedLabel = fittedLabel.dropLast(1)
+                    }
+                    if (fittedLabel != label && fittedLabel.length >= 2) fittedLabel += "·"
+                    canvas.drawText(fittedLabel, rect.centerX(), rect.centerY() + if (r == 0 && c in 1..10 && !english && !shifted) dp(8f) else dp(5f), textPaint)
+                    textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     canvas.restore()
                 }
             }
@@ -287,6 +290,30 @@ class ThaiImeService : InputMethodService() {
             drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "PT-BR" else "TH")
             drawSpecial(canvas, RectF(width * .50f, y, width * .83f, height - pad), "espaço")
             drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "↵")
+        }
+
+        private val thaiDigitByColumn = mapOf(
+            1 to "๑", 2 to "๒", 3 to "๓", 4 to "๔", 5 to "๕",
+            6 to "๖", 7 to "๗", 8 to "๘", 9 to "๙", 10 to "๐"
+        )
+
+        private val shortSymbolLabels = mapOf(
+            "ๅ" to "aa", "ๆ" to "repeat", "ฯ" to "etc.", "ํ" to "n",
+            "็" to "curta", "่" to "ek", "้" to "tho", "๊" to "tri",
+            "๋" to "chat", "์" to "sil.", "ฺ" to "phinthu", "฿" to "baht",
+            "ฤ" to "rue", "ฦ" to "lue"
+        )
+
+        private fun keyOutput(rowIndex: Int, column: Int): String {
+            if (english) return rows[rowIndex][column]
+            if (shifted && rowIndex == 0) return thaiDigitByColumn[column] ?: shiftedChars[rowIndex][column]
+            return if (shifted) shiftedChars[rowIndex][column] else base[rowIndex][column]
+        }
+
+        private fun keyLabel(rowIndex: Int, column: Int, output: String): String {
+            if (english) return output
+            if (shifted && rowIndex == 0 && column in 1..10) return output
+            return roman[output] ?: shortSymbolLabels[output] ?: output
         }
 
         private fun drawWrappedDetail(canvas: Canvas, text: String, centerX: Float, firstBaseline: Float, maxWidth: Float) {
@@ -417,7 +444,7 @@ class ThaiImeService : InputMethodService() {
             val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
             val column = ((x - pad - offset) / (keyWidth + keyGap)).toInt()
             if (column in row.indices) {
-                val output = if (english) row[column] else if (shifted) shiftedChars[r][column] else base[r][column]
+                val output = keyOutput(r, column)
                 if (!english) selectedCharacter = output
                 currentInputConnection?.commitText(output, 1)
                 if (output.any { it.isLetter() || it in '\u0E00'..'\u0E7F' }) {
