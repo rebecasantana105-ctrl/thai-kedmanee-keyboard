@@ -1,28 +1,31 @@
 # Thai Kedmanee + Romanização (protótipo Android)
 
-Teclado IME nativo para Android, com disposição Kedmanee em quatro fileiras QWERTY, camada Shift e legenda romanizada acima do caractere tailandês. Inclui alternância TH/EN, espaço, apagar e Enter.
+Teclado IME nativo para Android com disposição Kedmanee, camada Shift, alternância TH/EN e visual lilás.
 
-## Gerar o APK sem instalar Android Studio (GitHub Actions)
+## Melhorias nesta versão
 
-1. Crie um repositório no GitHub (pode ser privado).
-2. Envie **todo o conteúdo desta pasta** para a raiz do repositório, incluindo a pasta oculta `.github`.
-3. Abra a aba **Actions** do repositório e habilite os workflows, se o GitHub pedir.
-4. Selecione **Build Thai Kedmanee APK** e clique em **Run workflow** (ou faça um commit para iniciar a compilação automaticamente).
-5. Aguarde o job ficar verde. Abra a execução concluída e, em **Artifacts**, baixe `thai-kedmanee-debug-apk`.
-6. Extraia o ZIP baixado: dentro estará `app-debug.apk`.
-7. Transfira o APK para o Android e instale. O Android poderá pedir autorização para instalar apps dessa origem; só habilite se estiver usando o arquivo que você mesma gerou no seu repositório.
+- Barra **Letras**: ao tocar em uma tecla tailandesa, a barra mostra o nome tradicional da consoante, romanização simplificada e classe tonal (alta, média ou baixa). Para vogais, mostra uma indicação de pronúncia e duração quando aplicável.
+- Barra **Frases**: quatro sugestões iniciais. Toque em uma frase para inseri-la no campo de texto: สวัสดี, ขอบคุณ, ขอโทษ e ไม่เป็นไร.
+- As teclas continuam inserindo os caracteres normalmente; Shift e TH/EN continuam disponíveis.
+
+## Gerar o APK pelo GitHub Actions
+
+1. Envie o conteúdo desta pasta para a raiz do repositório, incluindo `.github`.
+2. Abra **Actions** e execute **Build Thai Kedmanee APK** (ou faça um commit para iniciar o fluxo).
+3. Quando a execução terminar, baixe o artefato `thai-kedmanee-debug-apk`.
+4. Extraia o ZIP e instale `app-debug.apk` no Android.
 
 ## Ativar no Android
 
-1. Abra o app instalado e toque em **Ativar teclado**.
+1. Abra o app e toque em **Ativar teclado**.
 2. Nas configurações do Android, habilite **Thai Kedmanee + Romanização**.
 3. Volte ao app, toque em **Selecionar teclado** e escolha-o.
-4. Em um campo de texto, use o seletor de teclado do Android para alternar para o novo teclado.
+4. Em um campo de texto, use o seletor de teclado do Android para alternar para ele.
 
-## Observações desta primeira versão
+## Observações importantes
 
-- Este é um protótipo de código-fonte, não um APK pronto para instalar.
-- A disposição segue o Kedmanee de computador (camada normal e Shift), adaptada para tela de celular.
-- A romanização é uma legenda didática simplificada e precisa ser revisada com o sistema adotado pela professora. Símbolos, vogais e sinais usam rótulos auxiliares, não uma transcrição fonética completa.
-- O protótipo não coleta nem envia o texto digitado para a internet.
-- Teste em aparelho real antes do uso diário; a implementação inicial ainda pode precisar de ajustes de acessibilidade, composição e compatibilidade com diferentes tamanhos de tela.
+- As romanizações exibidas são aproximações didáticas, não uma transcrição fonética completa.
+- As classes indicadas são as classes consonantais tradicionais. A classe, sozinha, não determina o tom de uma sílaba: também entram a marca de tom, o tipo de sílaba e a duração/qualidade da vogal.
+- As indicações de vogais são rótulos de estudo para os caracteres individuais; a pronúncia final depende da combinação escrita e da sílaba.
+- As quatro frases são sugestões iniciais, não um curso de pronúncia. Vale conferir a pronúncia com a professora/material da disciplina.
+- O protótipo não envia o texto digitado para a internet. Teste em aparelho real antes do uso diário.
