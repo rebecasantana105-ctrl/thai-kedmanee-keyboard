@@ -52,13 +52,13 @@ class MainActivity : Activity() {
             text = "Remover imagem de fundo"
             setOnClickListener { prefs.edit().remove("background_uri").apply() }
         })
-        box.addView(TextView(this).apply { text = "\nTransparência da camada sobre a imagem" })
+        box.addView(TextView(this).apply { text = "\nEscurecer imagem de fundo (menor = foto mais visível)" })
         val seek = SeekBar(this).apply {
-            max = 70
-            progress = prefs.getInt("overlay_alpha", 58) - 20
+            max = 45
+            progress = prefs.getInt("overlay_alpha", 18).coerceIn(0, 45)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                    prefs.edit().putInt("overlay_alpha", value + 20).apply()
+                    prefs.edit().putInt("overlay_alpha", value).apply()
                 }
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
                 override fun onStopTrackingTouch(bar: SeekBar?) {}

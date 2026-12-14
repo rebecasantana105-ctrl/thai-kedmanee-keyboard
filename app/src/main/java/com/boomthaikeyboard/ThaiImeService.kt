@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
 import android.view.MotionEvent
+import android.view.HapticFeedbackConstants
 import android.net.Uri
 
 class ThaiImeService : InputMethodService() {
@@ -17,15 +18,15 @@ class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
-        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF7F4FA.toInt() }
+        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8F7F4FA.toInt() }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF241C2D.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
         private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF8C6685.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
-        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDCC7E8.toInt() }
-        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEADCF2.toInt() }
+        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC8DCC7E8.toInt() }
+        private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC8EADCF2.toInt() }
         private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF211A2B.toInt() }
 
         private var shifted = false
@@ -36,7 +37,7 @@ class ThaiImeService : InputMethodService() {
         private var suggestions = listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
         private var backgroundBitmap: Bitmap? = null
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99211A2B.toInt() }
+        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30211A2B.toInt() }
         private val wordDictionary = listOf(
             "สวัสดี", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
             "รัก", "รักคุณ", "คิดถึง", "กิน", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
@@ -153,8 +154,8 @@ class ThaiImeService : InputMethodService() {
             backgroundBitmap?.let { bitmap ->
                 val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
                 canvas.drawBitmap(bitmap, null, dst, photoPaint)
-                val opacity = getSharedPreferences("keyboard_settings", MODE_PRIVATE).getInt("overlay_alpha", 58)
-                overlayPaint.alpha = opacity.coerceIn(20, 90) * 255 / 100
+                val opacity = getSharedPreferences("keyboard_settings", MODE_PRIVATE).getInt("overlay_alpha", 18)
+                overlayPaint.alpha = opacity.coerceIn(0, 45) * 255 / 100
                 canvas.drawRect(dst, overlayPaint)
             }
             val pad = dp(4f)
@@ -187,9 +188,7 @@ class ThaiImeService : InputMethodService() {
                     canvas.drawText(word, rect.centerX(), rect.centerY() + dp(4f), textPaint)
                 }
                 val detail = detailFor(selectedCharacter)
-                smallPaint.textSize = dp(10f)
-                val clipped = if (detail.length > 48) detail.take(45) + "…" else detail
-                canvas.drawText(clipped, width / 2f, pad + tabH + dp(48f), smallPaint)
+                drawWrappedDetail(canvas, detail, width / 2f, pad + tabH + dp(43f), width - dp(18f))
             }
 
             val keyboardTop = headerHeight
@@ -219,6 +218,32 @@ class ThaiImeService : InputMethodService() {
             drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "EN" else "TH")
             drawSpecial(canvas, RectF(width * .50f, y, width * .83f, height - pad), "espaço")
             drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "↵")
+        }
+
+        private fun drawWrappedDetail(canvas: Canvas, text: String, centerX: Float, firstBaseline: Float, maxWidth: Float) {
+            smallPaint.textSize = dp(9f)
+            smallPaint.textAlign = Paint.Align.CENTER
+            val words = text.split(" ")
+            val lines = mutableListOf<String>()
+            var line = ""
+            for (word in words) {
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (smallPaint.measureText(candidate) <= maxWidth || line.isEmpty()) {
+                    line = candidate
+                } else {
+                    lines.add(line)
+                    line = word
+                }
+            }
+            if (line.isNotEmpty()) lines.add(line)
+            lines.take(2).forEachIndexed { index, value ->
+                var safeLine = value
+                while (safeLine.isNotEmpty() && smallPaint.measureText("$safeLine…") > maxWidth) {
+                    safeLine = safeLine.dropLast(1)
+                }
+                if (safeLine != value) safeLine += "…"
+                canvas.drawText(safeLine, centerX, firstBaseline + index * dp(11f), smallPaint)
+            }
         }
 
         private fun detailFor(char: String): String {
@@ -257,6 +282,7 @@ class ThaiImeService : InputMethodService() {
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.action != MotionEvent.ACTION_UP) return true
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             val x = event.x; val y = event.y; val pad = dp(4f)
             val tabH = dp(30f); val tabGap = dp(4f); val half = (width - pad * 2 - tabGap) / 2f
             if (y < pad + tabH + dp(5f)) {
