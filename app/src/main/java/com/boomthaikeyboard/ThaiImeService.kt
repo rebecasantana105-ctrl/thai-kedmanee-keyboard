@@ -112,7 +112,7 @@ class ThaiImeService : InputMethodService() {
             "ย" to "Yo Yak|y|Baixa", "ร" to "Ro Ruea|r|Baixa", "ล" to "Lo Ling|l|Baixa",
             "ว" to "Wo Waen|w|Baixa", "ศ" to "So Sala|s|Alta", "ษ" to "So Ruesi|s|Alta",
             "ส" to "So Suea|s|Alta", "ห" to "Ho Hip|h|Alta", "ฬ" to "Lo Chula|l|Baixa",
-            "อ" to "O Ang|ʔ|Média", "ฮ" to "Ho Nokhuk|h|Baixa"
+            "อ" to "O Ang|o|Média", "ฮ" to "Ho Nokhuk|h|Baixa"
         )
         private val roman = mapOf(
             "ก" to "k", "ข" to "kh", "ฃ" to "kh", "ค" to "kh", "ฅ" to "kh", "ฆ" to "kh", "ง" to "ng",
@@ -120,7 +120,7 @@ class ThaiImeService : InputMethodService() {
             "ฐ" to "th", "ฑ" to "th", "ฒ" to "th", "ณ" to "n", "ด" to "d", "ต" to "t", "ถ" to "th", "ท" to "th",
             "ธ" to "th", "น" to "n", "บ" to "b", "ป" to "p", "ผ" to "ph", "ฝ" to "f", "พ" to "ph", "ฟ" to "f",
             "ภ" to "ph", "ม" to "m", "ย" to "y", "ร" to "r", "ล" to "l", "ว" to "w", "ศ" to "s", "ษ" to "s",
-            "ส" to "s", "ห" to "h", "ฬ" to "l", "อ" to "ʔ", "ฮ" to "h",
+            "ส" to "s", "ห" to "h", "ฬ" to "l", "อ" to "o", "ฮ" to "h",
             "ะ" to "a", "ั" to "a", "า" to "aa", "ำ" to "am", "ิ" to "i", "ี" to "ii", "ึ" to "ue", "ื" to "uee",
             "ุ" to "u", "ู" to "uu", "เ" to "e", "แ" to "ae", "โ" to "o", "ใ" to "ai", "ไ" to "ai",
             "็" to "curta", "่" to "ek", "้" to "tho", "๊" to "tri", "๋" to "chat", "ํ" to "n", "์" to "sil."
@@ -565,7 +565,7 @@ class ThaiImeService : InputMethodService() {
             val column = ((x - pad - offset) / (keyWidth + keyGap)).toInt()
             if (column in row.indices) {
                 val output = keyOutput(r, column)
-                if (english && event.eventTime - event.downTime >= 450L && output.lowercase() in portugueseAccents) {
+                if (english && event.eventTime - event.downTime >= 300L && portugueseAccents.containsKey(output.lowercase())) {
                     showAccentPicker(output)
                     return true
                 }
