@@ -35,13 +35,31 @@ class ThaiImeService : InputMethodService() {
         private var selectedCharacter = "ก"
         private var typedWord = ""
         private var suggestions = listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+        private var previousWord = ""
+        private val predictionPrefs by lazy {
+            getSharedPreferences("keyboard_predictions", MODE_PRIVATE)
+        }
         private var backgroundBitmap: Bitmap? = null
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x30211A2B.toInt() }
-        private val wordDictionary = listOf(
-            "สวัสดี", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
-            "รัก", "รักคุณ", "คิดถึง", "กิน", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
-            "多少钱", "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย"
+        private val thaiDictionary = listOf(
+            "สวัสดี", "สบาย", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
+            "รัก", "รักคุณ", "คิดถึง", "กิน", "กินข้าว", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
+            "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย", "ภาษา", "ไทย",
+            "เรียน", "ทำงาน", "บ้าน", "เพื่อน", "ดี", "มาก", "ได้", "แล้ว", "ไหม", "ค่ะ", "ครับ"
+        )
+        private val portugueseDictionary = listOf(
+            "a", "agora", "ainda", "amanhã", "amor", "aqui", "bem", "bom", "boa", "casa", "com", "como",
+            "coração", "de", "dia", "diva", "do", "ela", "ele", "em", "então", "está", "estou", "eu",
+            "faz", "foi", "gosto", "hoje", "isso", "mais", "mas", "me", "mesmo", "minha", "muito",
+            "não", "nao", "nós", "obrigada", "obrigado", "oi", "olá", "ola", "onde", "para", "porque",
+            "por", "que", "queria", "quero", "se", "sempre", "sim", "sobre", "também", "tambem", "te",
+            "tudo", "um", "uma", "vai", "você", "voces", "vocês", "vou"
+        )
+        private val nextWordHints = mapOf(
+            "eu" to listOf("vou", "quero", "gosto"), "você" to listOf(" está", " pode", " vai"),
+            "voce" to listOf(" está", " pode", " vai"), "muito" to listOf(" bom", " obrigada", " obrigada"),
+            "สวัสดี" to listOf("ค่ะ", "ครับ", "คุณ"), "ขอบคุณ" to listOf("ค่ะ", "ครับ", "มาก")
         )
 
         private val phrases = listOf(
@@ -123,13 +141,51 @@ class ThaiImeService : InputMethodService() {
         }
 
         private fun refreshSuggestions() {
-            suggestions = if (typedWord.isBlank()) {
-                listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
-            } else {
-                val matches = wordDictionary.filter { it.startsWith(typedWord, ignoreCase = false) && it != typedWord }
-                (matches + wordDictionary.filter { it.contains(typedWord) && it != typedWord })
-                    .distinct().take(3).let { if (it.isEmpty()) listOf("—", "—", "—") else it }
+            val dictionary = if (english) portugueseDictionary else thaiDictionary
+            val typed = typedWord.trim()
+            if (typed.isEmpty()) {
+                val hints = nextWordHints[previousWord.lowercase()]
+                suggestions = if (hints != null) hints else if (english) listOf("Olá", "Tudo", "Você") else listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+                return
             }
+
+            val learned = predictionPrefs.all
+                .filterKeys { it.startsWith(if (english) "pt_word_" else "th_word_") }
+                .mapKeys { it.key.substringAfter(if (english) "pt_word_" else "th_word_") }
+            val prefixMatches = dictionary.filter { it.startsWith(typed, ignoreCase = true) && !it.equals(typed, true) }
+            val fuzzyMatches = if (prefixMatches.size >= 3 || typed.length < 3) emptyList() else
+                dictionary.filter { !it.equals(typed, true) && editDistance(it, typed) <= 1 }
+            val ranked = (prefixMatches + fuzzyMatches).distinct().sortedWith(
+                compareByDescending<String> { learned[it] as? Int ?: 0 }
+                    .thenBy { if (it.startsWith(typed, true)) 0 else 1 }
+                    .thenBy { it.length }
+            )
+            suggestions = ranked.take(3).let { if (it.isEmpty()) listOf("—", "—", "—") else it }
+        }
+
+        private fun editDistance(a: String, b: String): Int {
+            if (kotlin.math.abs(a.length - b.length) > 1) return 2
+            var previous = IntArray(b.length + 1) { it }
+            for (i in a.indices) {
+                val current = IntArray(b.length + 1)
+                current[0] = i + 1
+                for (j in b.indices) {
+                    val cost = if (a[i].equals(b[j], true)) 0 else 1
+                    current[j + 1] = minOf(current[j] + 1, previous[j + 1] + 1, previous[j] + cost)
+                }
+                previous = current
+            }
+            return previous[b.length]
+        }
+
+        private fun rememberWord(word: String) {
+            val cleanWord = word.trim()
+            if (cleanWord.isBlank()) return
+            val prefix = if (english) "pt_word_" else "th_word_"
+            val key = prefix + cleanWord
+            val count = predictionPrefs.getInt(key, 0)
+            predictionPrefs.edit().putInt(key, (count + 1).coerceAtMost(1000)).apply()
+            previousWord = cleanWord.lowercase()
         }
 
         private fun acceptSuggestion(index: Int) {
@@ -137,7 +193,8 @@ class ThaiImeService : InputMethodService() {
             if (suggestion == "—") return
             if (typedWord.isNotEmpty()) currentInputConnection?.deleteSurroundingText(typedWord.length, 0)
             currentInputConnection?.commitText(suggestion, 1)
-            typedWord = suggestion
+            rememberWord(suggestion)
+            typedWord = ""
             refreshSuggestions()
             invalidate()
         }
@@ -227,7 +284,7 @@ class ThaiImeService : InputMethodService() {
             val y = height - bottomHeight
             drawSpecial(canvas, RectF(pad, y, width * .17f, height - pad), "⇧")
             drawSpecial(canvas, RectF(width * .18f, y, width * .33f, height - pad), "⌫")
-            drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "EN" else "TH")
+            drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "PT-BR" else "TH")
             drawSpecial(canvas, RectF(width * .50f, y, width * .83f, height - pad), "espaço")
             drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "↵")
         }
@@ -328,15 +385,23 @@ class ThaiImeService : InputMethodService() {
                         if (typedWord.isNotEmpty()) typedWord = typedWord.dropLast(1)
                         refreshSuggestions()
                     }
-                    fraction < .50f -> english = !english
+                    fraction < .50f -> {
+                        english = !english
+                        typedWord = ""
+                        previousWord = ""
+                        refreshSuggestions()
+                    }
                     fraction < .84f -> {
+                        rememberWord(typedWord)
                         currentInputConnection?.commitText(" ", 1)
                         typedWord = ""
                         refreshSuggestions()
                     }
                     else -> {
+                        rememberWord(typedWord)
                         currentInputConnection?.commitText("\n", 1)
                         typedWord = ""
+                        previousWord = ""
                         refreshSuggestions()
                     }
                 }
@@ -355,8 +420,12 @@ class ThaiImeService : InputMethodService() {
                 val output = if (english) row[column] else if (shifted) shiftedChars[r][column] else base[r][column]
                 if (!english) selectedCharacter = output
                 currentInputConnection?.commitText(output, 1)
-                if (!english && output.any { it in '\u0E00'..'\u0E7F' }) {
+                if (output.any { it.isLetter() || it in '\u0E00'..'\u0E7F' }) {
                     typedWord += output
+                    refreshSuggestions()
+                } else if (output.isNotBlank()) {
+                    rememberWord(typedWord)
+                    typedWord = ""
                     refreshSuggestions()
                 }
                 if (shifted) shifted = false
