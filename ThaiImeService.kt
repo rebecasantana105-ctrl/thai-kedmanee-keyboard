@@ -11,6 +11,7 @@ import android.view.View
 import android.view.MotionEvent
 import android.view.HapticFeedbackConstants
 import android.net.Uri
+import android.view.inputmethod.EditorInfo
 
 class ThaiImeService : InputMethodService() {
     private data class Phrase(val thai: String, val pronunciation: String, val meaning: String)
@@ -265,8 +266,8 @@ class ThaiImeService : InputMethodService() {
                     canvas.save()
                     canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
 
-                    // O algarismo ocidental fica pequeno acima da tecla que representa o número tailandês.
-                    if (r == 0 && c in 1..10 && !english) {
+                    // Os algarismos ocidentais identificam os números tailandeses apenas na camada Shift.
+                    if (r == 0 && c in 1..10 && !english && shifted) {
                         smallPaint.textSize = dp(9f)
                         smallPaint.color = 0xFF5F6368.toInt()
                         canvas.drawText(rows[r][c], rect.centerX(), rect.top + dp(11f), smallPaint)
@@ -296,7 +297,7 @@ class ThaiImeService : InputMethodService() {
             drawSpecial(canvas, RectF(width * .18f, y, width * .33f, height - pad), "⌫")
             drawSpecial(canvas, RectF(width * .34f, y, width * .49f, height - pad), if (english) "PT-BR" else "TH")
             drawSpecial(canvas, RectF(width * .50f, y, width * .83f, height - pad), "espaço")
-            drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "↵")
+            drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "⌕")
         }
 
         private val thaiDigitByColumn = mapOf(
@@ -433,7 +434,8 @@ class ThaiImeService : InputMethodService() {
                     }
                     else -> {
                         rememberWord(typedWord)
-                        currentInputConnection?.commitText("\n", 1)
+                        // A tecla de ação solicita a pesquisa do campo; nunca insere quebra de linha.
+                        currentInputConnection?.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
                         typedWord = ""
                         previousWord = ""
                         refreshSuggestions()
