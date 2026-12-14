@@ -12,6 +12,8 @@ import android.view.MotionEvent
 import android.net.Uri
 
 class ThaiImeService : InputMethodService() {
+    private data class Phrase(val thai: String, val pronunciation: String, val meaning: String)
+
     override fun onCreateInputView(): View = KedmaneeView()
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
@@ -41,7 +43,6 @@ class ThaiImeService : InputMethodService() {
             "多少钱", "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย"
         )
 
-        private data class Phrase(val thai: String, val pronunciation: String, val meaning: String)
         private val phrases = listOf(
             Phrase("สวัสดี", "sà-wàt-dii", "Olá"),
             Phrase("ขอบคุณ", "khɔ̀ɔp-khun", "Obrigada / obrigado"),
