@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import android.view.View
 import android.view.MotionEvent
 import android.view.HapticFeedbackConstants
+import android.os.Handler
+import android.os.Looper
 import android.net.Uri
 import android.view.inputmethod.EditorInfo
 import android.app.AlertDialog
@@ -19,6 +21,11 @@ import android.text.InputType
 
 class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        (currentInputView as? KedmaneeView)?.refreshBackground()
+    }
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
         private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
@@ -57,6 +64,19 @@ class ThaiImeService : InputMethodService() {
             getSharedPreferences("keyboard_predictions", MODE_PRIVATE)
         }
         private var backgroundBitmap: Bitmap? = null
+
+        // Controle real de toque longo para os acentos PT-BR.
+        private val longPressHandler = Handler(Looper.getMainLooper())
+        private var accentLongPressTriggered = false
+        private var pendingAccentBase: String? = null
+        private val accentLongPressRunnable = Runnable {
+            val base = pendingAccentBase
+            if (base != null && english) {
+                accentLongPressTriggered = true
+                showAccentPicker(base)
+            }
+        }
+
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18000000.toInt() }
         private val thaiDictionary = listOf(
@@ -140,6 +160,11 @@ class ThaiImeService : InputMethodService() {
             loadKeyboardBackground()
         }
 
+        fun refreshBackground() {
+            loadKeyboardBackground()
+            invalidate()
+        }
+
         private fun loadKeyboardBackground() {
             val uriText = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
                 .getString("background_uri", null) ?: return
@@ -211,6 +236,7 @@ class ThaiImeService : InputMethodService() {
             refreshSuggestions()
             invalidate()
         }
+
         private val bottomHeight get() = dp(48f)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -228,12 +254,13 @@ class ThaiImeService : InputMethodService() {
                 overlayPaint.alpha = opacity.coerceIn(0, 45) * 255 / 100
                 canvas.drawRect(dst, overlayPaint)
             }
+
             val pad = dp(4f)
             if (emojiPanel) {
                 drawEmojiPanel(canvas, pad)
                 return
             }
-            // Barra permanente de sugestões, presente nos dois idiomas.
+
             val suggestY = pad
             val gap = dp(4f)
             val itemW = (width - pad * 2 - gap * 2) / 3f
@@ -244,27 +271,35 @@ class ThaiImeService : InputMethodService() {
                 textPaint.textSize = dp(12f)
                 canvas.drawText(word, rect.centerX(), rect.centerY() + dp(4f), textPaint)
             }
+
             val detail = detailFor(selectedCharacter)
             drawWrappedDetail(canvas, detail, width / 2f, pad + dp(43f), width - dp(18f))
+
+            // Legenda restaurada das classes das consoantes.
+            smallPaint.textSize = dp(9f)
+            smallPaint.color = 0xFF5F6368.toInt()
+            canvas.drawText("Classes: Alta  •  Média  •  Baixa", width / 2f, pad + dp(76f), smallPaint)
 
             val keyboardTop = headerHeight
             val keyboardBottom = height - bottomHeight - pad
             val rowH = (keyboardBottom - keyboardTop) / 4f
             val keyGap = dp(4f)
+
             for (r in rows.indices) {
                 val row = rows[r]
                 val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
                 val usable = width - pad * 2 - offset
                 val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
+
                 for (c in row.indices) {
                     val left = pad + offset + c * (keyWidth + keyGap)
                     val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
                     canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
                     val value = keyOutput(r, c)
+
                     canvas.save()
                     canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
 
-                    // Os algarismos ocidentais identificam os números tailandeses apenas na camada Shift.
                     if (r == 0 && c in 1..10 && !english && shifted) {
                         smallPaint.textSize = dp(9f)
                         smallPaint.color = 0xFF5F6368.toInt()
@@ -286,10 +321,12 @@ class ThaiImeService : InputMethodService() {
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                         canvas.drawText(value, rect.centerX(), rect.centerY() + dp(7f), textPaint)
                     }
+
                     textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     canvas.restore()
                 }
             }
+
             val y = height - bottomHeight
             drawSpecial(canvas, RectF(pad, y, width * .14f, height - pad), "⇧")
             drawSpecial(canvas, RectF(width * .15f, y, width * .29f, height - pad), "⌫")
@@ -324,6 +361,7 @@ class ThaiImeService : InputMethodService() {
             val options = portugueseAccents[base.lowercase()] ?: return
             val upper = base.firstOrNull()?.isUpperCase() == true
             val display = if (upper) options.map { it.uppercase() } else options
+
             AlertDialog.Builder(this@ThaiImeService)
                 .setTitle("Acentos de ${base.lowercase()}")
                 .setItems(display.toTypedArray()) { _, which ->
@@ -354,6 +392,7 @@ class ThaiImeService : InputMethodService() {
             val words = text.split(" ")
             val lines = mutableListOf<String>()
             var line = ""
+
             for (word in words) {
                 val candidate = if (line.isEmpty()) word else "$line $word"
                 if (smallPaint.measureText(candidate) <= maxWidth || line.isEmpty()) {
@@ -363,7 +402,9 @@ class ThaiImeService : InputMethodService() {
                     line = word
                 }
             }
+
             if (line.isNotEmpty()) lines.add(line)
+
             lines.take(2).forEachIndexed { index, value ->
                 var safeLine = value
                 while (safeLine.isNotEmpty() && smallPaint.measureText("$safeLine…") > maxWidth) {
@@ -387,6 +428,7 @@ class ThaiImeService : InputMethodService() {
                 "๙" to "9 · número tailandês nove",
                 "๐" to "0 · número tailandês zero"
             )
+
             thaiDigits[char]?.let { return "$char  ·  $it" }
 
             val consonant = consonants[char]
@@ -394,8 +436,10 @@ class ThaiImeService : InputMethodService() {
                 val p = consonant.split("|")
                 return "$char  ·  ${p[0]}  ·  ${p[1]}  ·  classe ${p[2]}"
             }
+
             val vowel = vowelInfo[char]
             if (vowel != null) return "$char  ·  $vowel"
+
             val sign = when (char) {
                 "่" -> "่ · mai ek (marca de tom)"
                 "้" -> "้ · mai tho (marca de tom)"
@@ -405,6 +449,7 @@ class ThaiImeService : InputMethodService() {
                 "็" -> "็ · mai taikhu (marca vogal curta em certas grafias)"
                 else -> "$char · sinal / caractere auxiliar"
             }
+
             return sign
         }
 
@@ -420,10 +465,12 @@ class ThaiImeService : InputMethodService() {
             textPaint.textAlign = Paint.Align.LEFT
             canvas.drawText("Emojis", pad + dp(4f), headerY + dp(19f), textPaint)
             textPaint.textAlign = Paint.Align.CENTER
+
             val searchRect = RectF(width - dp(48f), pad, width - pad, pad + dp(30f))
             canvas.drawRoundRect(searchRect, dp(8f), dp(8f), selectedPaint)
             textPaint.textSize = dp(18f)
             canvas.drawText("⌕", searchRect.centerX(), searchRect.centerY() + dp(6f), textPaint)
+
             val tabsTop = pad + dp(38f)
             val tabW = (width - pad * 2) / emojiCategories.size
             emojiCategories.forEachIndexed { i, label ->
@@ -432,6 +479,7 @@ class ThaiImeService : InputMethodService() {
                 textPaint.textSize = dp(10f)
                 canvas.drawText(listOf("◷","☺","🐾","🍎","⚽","✈","💡","♡","旗")[i], rect.centerX(), rect.centerY() + dp(4f), textPaint)
             }
+
             val gridTop = tabsTop + dp(42f)
             val bottom = height - bottomHeight - pad
             val recent = predictionPrefs.getString("emoji_recent", "")!!.split("|").filter { it.isNotBlank() }
@@ -440,6 +488,7 @@ class ThaiImeService : InputMethodService() {
             val cols = 8
             val cellW = (width - pad * 2) / cols
             val cellH = dp(42f)
+
             filtered.take(80).forEachIndexed { i, emoji ->
                 val row = i / cols
                 val col = i % cols
@@ -450,6 +499,7 @@ class ThaiImeService : InputMethodService() {
                     canvas.drawText(emoji, cx, cy + dp(9f), textPaint)
                 }
             }
+
             drawSpecial(canvas, RectF(pad, height - bottomHeight, width * .30f, height - pad), "ABC")
             drawSpecial(canvas, RectF(width * .31f, height - bottomHeight, width - pad, height - pad), "😊")
         }
@@ -468,6 +518,7 @@ class ThaiImeService : InputMethodService() {
                 "brasil" to listOf("🇧🇷"), "tailândia" to listOf("🇹🇭"), "festa" to listOf("🎉","🎊","🥳","🎂","🎁"),
                 "obrigado" to listOf("🙏","❤️","🥰"), "oi" to listOf("👋","😊","😀")
             )
+
             return matches.entries.firstOrNull { q == it.key || it.key.startsWith(q) }?.value ?:
                 emojiSets.flatten().distinct().filter { it.contains(q, true) }
         }
@@ -478,6 +529,7 @@ class ThaiImeService : InputMethodService() {
                 inputType = InputType.TYPE_CLASS_TEXT
                 setSingleLine(true)
             }
+
             AlertDialog.Builder(this@ThaiImeService)
                 .setTitle("Pesquisar emojis")
                 .setView(input)
@@ -497,22 +549,82 @@ class ThaiImeService : InputMethodService() {
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (event.action == MotionEvent.ACTION_DOWN) {
+                accentLongPressTriggered = false
+                pendingAccentBase = null
+                longPressHandler.removeCallbacks(accentLongPressRunnable)
+
+                if (english && !emojiPanel) {
+                    val pad = dp(4f)
+                    val keyboardTop = headerHeight
+                    val keyboardBottom = height - bottomHeight - pad
+
+                    if (event.y >= keyboardTop && event.y < keyboardBottom) {
+                        val rowH = (keyboardBottom - keyboardTop) / 4f
+                        val r = ((event.y - keyboardTop) / rowH).toInt().coerceIn(0, 3)
+                        val row = rows[r]
+                        val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
+                        val keyGap = dp(4f)
+                        val usable = width - pad * 2 - offset
+                        val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
+                        val column = ((event.x - pad - offset) / (keyWidth + keyGap)).toInt()
+
+                        if (column in row.indices) {
+                            val output = keyOutput(r, column)
+                            if (portugueseAccents.containsKey(output.lowercase())) {
+                                pendingAccentBase = output
+                                longPressHandler.postDelayed(accentLongPressRunnable, 450L)
+                            }
+                        }
+                    }
+                }
+
+                return true
+            }
+
+            if (event.action == MotionEvent.ACTION_CANCEL) {
+                longPressHandler.removeCallbacks(accentLongPressRunnable)
+                pendingAccentBase = null
+                accentLongPressTriggered = false
+                return true
+            }
+
             if (event.action != MotionEvent.ACTION_UP) return true
+
+            longPressHandler.removeCallbacks(accentLongPressRunnable)
+            pendingAccentBase = null
+
+            if (accentLongPressTriggered) {
+                accentLongPressTriggered = false
+                return true
+            }
+
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            val x = event.x; val y = event.y; val pad = dp(4f)
+            val x = event.x
+            val y = event.y
+            val pad = dp(4f)
+
             if (emojiPanel) {
                 if (y >= height - bottomHeight) {
                     if (x < width * .30f) { emojiPanel = false; emojiSearch = "" }
                     else openEmojiSearch()
-                    invalidate(); return true
+                    invalidate()
+                    return true
                 }
+
                 val tabsTop = pad + dp(38f)
-                if (y < pad + dp(34f) && x > width - dp(54f)) { openEmojiSearch(); return true }
+                if (y < pad + dp(34f) && x > width - dp(54f)) {
+                    openEmojiSearch()
+                    return true
+                }
+
                 if (y in tabsTop..(tabsTop + dp(34f))) {
                     emojiCategory = ((x - pad) / ((width - pad * 2) / emojiCategories.size)).toInt().coerceIn(0, emojiCategories.lastIndex)
                     emojiSearch = ""
-                    invalidate(); return true
+                    invalidate()
+                    return true
                 }
+
                 val recent = predictionPrefs.getString("emoji_recent", "")!!.split("|").filter { it.isNotBlank() }
                 val source = if (emojiCategory == 0) (recent.ifEmpty { listOf("😊","😂","❤️","🥹","😍","🙏","✨","😭","💜","👍","🎉","🐱") }) else emojiSets[emojiCategory]
                 val filtered = if (emojiSearch.isNotBlank()) searchEmojis(emojiSearch) else source
@@ -522,9 +634,12 @@ class ThaiImeService : InputMethodService() {
                 val col = ((x - pad) / cellW).toInt()
                 val row = ((y - gridTop) / cellH).toInt()
                 val index = row * 8 + col
+
                 if (col in 0..7 && row >= 0 && index in filtered.indices) insertEmoji(filtered[index])
-                invalidate(); return true
+                invalidate()
+                return true
             }
+
             if (y < pad + dp(34f)) {
                 val gap = dp(4f)
                 val itemW = (width - pad * 2 - gap * 2) / 3f
@@ -532,8 +647,10 @@ class ThaiImeService : InputMethodService() {
                 if (index in 0..2) acceptSuggestion(index)
                 return true
             }
+
             if (y >= height - bottomHeight) {
                 val fraction = x / width
+
                 when {
                     fraction < .15f -> shifted = !shifted
                     fraction < .30f -> {
@@ -566,25 +683,29 @@ class ThaiImeService : InputMethodService() {
                         refreshSuggestions()
                     }
                 }
-                invalidate(); return true
+
+                invalidate()
+                return true
             }
+
             val keyboardTop = headerHeight
             val keyboardBottom = height - bottomHeight - pad
             val rowH = (keyboardBottom - keyboardTop) / 4f
             val r = ((y - keyboardTop) / rowH).toInt().coerceIn(0, 3)
             val row = rows[r]
             val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
-            val keyGap = dp(4f); val usable = width - pad * 2 - offset
+            val keyGap = dp(4f)
+            val usable = width - pad * 2 - offset
             val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
             val column = ((x - pad - offset) / (keyWidth + keyGap)).toInt()
+
             if (column in row.indices) {
                 val output = keyOutput(r, column)
-                if (english && event.eventTime - event.downTime >= 300L && portugueseAccents.containsKey(output.lowercase())) {
-                    showAccentPicker(output)
-                    return true
-                }
+
                 if (!english) selectedCharacter = output
+
                 currentInputConnection?.commitText(output, 1)
+
                 if (output.any { it.isLetter() || it in '\u0E00'..'\u0E7F' }) {
                     typedWord += output
                     refreshSuggestions()
@@ -593,9 +714,11 @@ class ThaiImeService : InputMethodService() {
                     typedWord = ""
                     refreshSuggestions()
                 }
+
                 if (shifted) shifted = false
                 invalidate()
             }
+
             return true
         }
     }
