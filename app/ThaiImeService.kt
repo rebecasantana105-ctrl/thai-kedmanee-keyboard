@@ -1,4 +1,4 @@
-
+0
 package com.boomthaikeyboard
 
 import android.inputmethodservice.InputMethodService
@@ -23,14 +23,10 @@ class ThaiImeService : InputMethodService() {
     private inner class KedmaneeView : View(this@ThaiImeService) {
         private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF202124.toInt()
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            textAlign = Paint.Align.CENTER
+            color = 0xFF202124.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
         private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF5F6368.toInt()
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            textAlign = Paint.Align.CENTER
+            color = 0xFF5F6368.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
         private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3D7DC.toInt() }
         private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAED.toInt() }
@@ -46,10 +42,7 @@ class ThaiImeService : InputMethodService() {
         private var emojiCategory = 0
         private var emojiSearch = ""
 
-        private val emojiCategories = listOf(
-            "Recentes", "Rostos", "Animais", "Comida", "Atividades",
-            "Viagens", "Objetos", "Símbolos", "Bandeiras"
-        )
+        private val emojiCategories = listOf("Recentes", "Rostos", "Animais", "Comida", "Atividades", "Viagens", "Objetos", "Símbolos", "Bandeiras")
 
         private val emojiSets = listOf(
             emptyList(),
@@ -69,9 +62,7 @@ class ThaiImeService : InputMethodService() {
 
         private var backgroundBitmap: Bitmap? = null
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x18000000.toInt()
-        }
+        private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18000000.toInt() }
 
         private val thaiDictionary = listOf(
             "สวัสดี", "สบาย", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
@@ -90,12 +81,9 @@ class ThaiImeService : InputMethodService() {
         )
 
         private val nextWordHints = mapOf(
-            "eu" to listOf("vou", "quero", "gosto"),
-            "você" to listOf(" está", " pode", " vai"),
-            "voce" to listOf(" está", " pode", " vai"),
-            "muito" to listOf(" bom", " obrigada", " obrigada"),
-            "สวัสดี" to listOf("ค่ะ", "ครับ", "คุณ"),
-            "ขอบคุณ" to listOf("ค่ะ", "ครับ", "มาก")
+            "eu" to listOf("vou", "quero", "gosto"), "você" to listOf(" está", " pode", " vai"),
+            "voce" to listOf(" está", " pode", " vai"), "muito" to listOf(" bom", " obrigada", " obrigada"),
+            "สวัสดี" to listOf("ค่ะ", "ครับ", "คุณ"), "ขอบคุณ" to listOf("ค่ะ", "ครับ", "มาก")
         )
 
         private val rows = listOf(
@@ -152,10 +140,189 @@ class ThaiImeService : InputMethodService() {
         private val vowelInfo = mapOf(
             "ะ" to "a · curta", "ั" to "a · curta", "า" to "aa · longa", "ำ" to "am · vogal + m",
             "ิ" to "i · curta", "ี" to "ii · longa", "ึ" to "ue · curta", "ื" to "uee · longa",
-            "ุ" to "u · curta", "ู" to "uu · longa", "เ" to "e · geralmente longa em เ-",
-            "แ" to "ae · geralmente longa em แ-", "โ" to "o · geralmente longa em โ-",
-            "ใ" to "ai · forma ใ-", "ไ" to "ai · forma ไ-"
+            "ุ" to "u · curta", "ู" to "uu · longa", "เ" to "e · geralmente longa em เ-", "แ" to "ae · geralmente longa em แ-",
+            "โ" to "o · geralmente longa em โ-", "ใ" to "ai · forma ใ-", "ไ" to "ai · forma ไ-"
         )
+
+        private fun dp(v: Float) = v * resources.displayMetrics.density
+        private val headerHeight get() = dp(100f)
+
+        init {
+            loadKeyboardBackground()
+        }
+
+        private fun loadKeyboardBackground() {
+            val uriText = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
+                .getString("background_uri", null) ?: return
+            try {
+                contentResolver.openInputStream(Uri.parse(uriText))?.use {
+                    backgroundBitmap = BitmapFactory.decodeStream(it)
+                }
+            } catch (_: Exception) { backgroundBitmap = null }
+        }
+
+        private fun refreshSuggestions() {
+            val dictionary = if (english) portugueseDictionary else thaiDictionary
+            val typed = typedWord.trim()
+            val emojiHints = if (english) mapOf("amor" to listOf("❤️", "🥰", "😍"), "feliz" to listOf("😊", "🥳", "✨"), "triste" to listOf("🥹", "😭", "💔"), "gato" to listOf("🐱", "😻", "🐾")) else mapOf("รัก" to listOf("❤️", "🥰", "😍"), "ดีใจ" to listOf("😊", "🥳", "✨"), "แมว" to listOf("🐱", "😻", "🐾"))
+            val emojiMatch = emojiHints.entries.firstOrNull { typed.contains(it.key, true) }
+            if (emojiMatch != null) { suggestions = emojiMatch.value; return }
+            if (typed.isEmpty()) {
+                val hints = nextWordHints[previousWord.lowercase()]
+                suggestions = if (hints != null) hints else if (english) listOf("Olá", "Tudo", "Você") else listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
+                return
+            }
+
+            val learned = predictionPrefs.all
+                .filterKeys { it.startsWith(if (english) "pt_word_" else "th_word_") }
+                .mapKeys { it.key.substringAfter(if (english) "pt_word_" else "th_word_") }
+
+            val prefixMatches = dictionary.filter { it.startsWith(typed, ignoreCase = true) && !it.equals(typed, true) }
+            val fuzzyMatches = if (prefixMatches.size >= 3 || typed.length < 3) emptyList() else
+                dictionary.filter { !it.equals(typed, true) && editDistance(it, typed) <= 1 }
+
+            val ranked = (prefixMatches + fuzzyMatches).distinct().sortedWith(
+                compareByDescending<String> { learned[it] as? Int ?: 0 }
+                    .thenBy { if (it.startsWith(typed, true)) 0 else 1 }
+                    .thenBy { it.length }
+            )
+
+            suggestions = ranked.take(3).let { if (it.isEmpty()) listOf("—", "—", "—") else it }
+        }
+
+        private fun editDistance(a: String, b: String): Int {
+            if (kotlin.math.abs(a.length - b.length) > 1) return 2
+            var previous = IntArray(b.length + 1) { it }
+            for (i in a.indices) {
+                val current = IntArray(b.length + 1)
+                current[0] = i + 1
+                for (j in b.indices) {
+                    val cost = if (a[i].equals(b[j], true)) 0 else 1
+                    current[j + 1] = minOf(current[j] + 1, previous[j + 1] + 1, previous[j] + cost)
+                }
+                previous = current
+            }
+            return previous[b.length]
+        }
+
+        private fun rememberWord(word: String) {
+            val cleanWord = word.trim()
+            if (cleanWord.isBlank()) return
+            val prefix = if (english) "pt_word_" else "th_word_"
+            val key = prefix + cleanWord
+            val count = predictionPrefs.getInt(key, 0)
+            predictionPrefs.edit().putInt(key, (count + 1).coerceAtMost(1000)).apply()
+            previousWord = cleanWord.lowercase()
+        }
+
+        private fun acceptSuggestion(index: Int) {
+            val suggestion = suggestions.getOrNull(index) ?: return
+            if (suggestion == "—") return
+            if (typedWord.isNotEmpty()) currentInputConnection?.deleteSurroundingText(typedWord.length, 0)
+            currentInputConnection?.commitText(suggestion, 1)
+            rememberWord(suggestion)
+            typedWord = ""
+            refreshSuggestions()
+            invalidate()
+        }
+
+        private val bottomHeight get() = dp(48f)
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            setMeasuredDimension(width, resolveSize(dp(390f).toInt(), heightMeasureSpec))
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            canvas.drawColor(0xFFDADCE0.toInt())
+
+            backgroundBitmap?.let { bitmap ->
+                val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
+                canvas.drawBitmap(bitmap, null, dst, photoPaint)
+                val opacity = getSharedPreferences("keyboard_settings", MODE_PRIVATE).getInt("overlay_alpha", 18)
+                overlayPaint.alpha = opacity.coerceIn(0, 45) * 255 / 100
+                canvas.drawRect(dst, overlayPaint)
+            }
+
+            val pad = dp(4f)
+            if (emojiPanel) {
+                drawEmojiPanel(canvas, pad)
+                return
+            }
+
+            val suggestY = pad
+            val gap = dp(4f)
+            val itemW = (width - pad * 2 - gap * 2) / 3f
+
+            suggestions.forEachIndexed { i, word ->
+                val left = pad + i * (itemW + gap)
+                val rect = RectF(left, suggestY, left + itemW, suggestY + dp(30f))
+                canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
+                textPaint.textSize = dp(12f)
+                canvas.drawText(word, rect.centerX(), rect.centerY() + dp(4f), textPaint)
+            }
+
+            val detail = detailFor(selectedCharacter)
+            drawWrappedDetail(canvas, detail, width / 2f, pad + dp(43f), width - dp(18f))
+
+            val keyboardTop = headerHeight
+            val keyboardBottom = height - bottomHeight - pad
+            val rowH = (keyboardBottom - keyboardTop) / 4f
+            val keyGap = dp(4f)
+
+            for (r in rows.indices) {
+                val row = rows[r]
+                val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
+                val usable = width - pad * 2 - offset
+                val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
+
+                for (c in row.indices) {
+                    val left = pad + offset + c * (keyWidth + keyGap)
+                    val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
+
+                    canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
+                    val value = keyOutput(r, c)
+
+                    canvas.save()
+                    canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
+
+                    if (r == 0 && c in 1..10 && !english && shifted) {
+                        smallPaint.textSize = dp(9f)
+                        smallPaint.color = 0xFF5F6368.toInt()
+                        canvas.drawText(rows[r][c], rect.centerX(), rect.top + dp(11f), smallPaint)
+                    }
+
+                    if (english) {
+                        textPaint.textSize = dp(17f)
+                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(6f), textPaint)
+                    } else {
+                        val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
+                        if (romanLabel.isNotEmpty()) {
+                            smallPaint.textSize = dp(8f)
+                            smallPaint.color = 0xFF5F6368.toInt()
+                            canvas.drawText(romanLabel, rect.centerX(), rect.top + dp(12f), smallPaint)
+                        }
+
+                        textPaint.textSize = dp(19f)
+                        textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(7f), textPaint)
+                    }
+
+                    textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    canvas.restore()
+                }
+            }
+
+            val y = height - bottomHeight
+            drawSpecial(canvas, RectF(pad, y, width * .14f, height - pad), "⇧")
+            drawSpecial(canvas, RectF(width * .15f, y, width * .29f, height - pad), "⌫")
+            drawSpecial(canvas, RectF(width * .30f, y, width * .44f, height - pad), if (english) "PT-BR" else "TH")
+            drawSpecial(canvas, RectF(width * .45f, y, width * .59f, height - pad), "😊")
+            drawSpecial(canvas, RectF(width * .60f, y, width * .83f, height - pad), "espaço")
+            drawSpecial(canvas, RectF(width * .84f, y, width - pad, height - pad), "⌕")
+        }
 
         private val thaiDigitByColumn = mapOf(
             1 to "๑", 2 to "๒", 3 to "๓", 4 to "๔", 5 to "๕",
@@ -191,258 +358,22 @@ class ThaiImeService : InputMethodService() {
             "c" to listOf("ç")
         )
 
-        private fun dp(v: Float) = v * resources.displayMetrics.density
-        private val headerHeight get() = dp(100f)
-        private val bottomHeight get() = dp(48f)
+        private fun showAccentPicker(base: String) {
+            val options = portugueseAccents[base.lowercase()] ?: return
+            val upper = base.firstOrNull()?.isUpperCase() == true
+            val display = if (upper) options.map { it.uppercase() } else options
 
-        init {
-            loadKeyboardBackground()
-        }
-
-        private fun loadKeyboardBackground() {
-            val uriText = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
-                .getString("background_uri", null) ?: return
-            try {
-                contentResolver.openInputStream(Uri.parse(uriText))?.use {
-                    backgroundBitmap = BitmapFactory.decodeStream(it)
+            AlertDialog.Builder(this@ThaiImeService)
+                .setTitle("Acentos de ${base.lowercase()}")
+                .setItems(display.toTypedArray()) { _, which ->
+                    val chosen = display[which]
+                    currentInputConnection?.commitText(chosen, 1)
+                    typedWord += chosen
+                    refreshSuggestions()
+                    invalidate()
                 }
-            } catch (_: Exception) {
-                backgroundBitmap = null
-            }
+                .show()
         }
 
-        private fun refreshSuggestions() {
-            val dictionary = if (english) portugueseDictionary else thaiDictionary
-            val typed = typedWord.trim()
-
-            val emojiHints = if (english) {
-                mapOf(
-                    "amor" to listOf("❤️", "🥰", "😍"),
-                    "feliz" to listOf("😊", "🥳", "✨"),
-                    "triste" to listOf("🥹", "😭", "💔"),
-                    "gato" to listOf("🐱", "😻", "🐾")
-                )
-            } else {
-                mapOf(
-                    "รัก" to listOf("❤️", "🥰", "😍"),
-                    "ดีใจ" to listOf("😊", "🥳", "✨"),
-                    "แมว" to listOf("🐱", "😻", "🐾")
-                )
-            }
-
-            val emojiMatch = emojiHints.entries.firstOrNull { typed.contains(it.key, true) }
-            if (emojiMatch != null) {
-                suggestions = emojiMatch.value
-                return
-            }
-
-            if (typed.isEmpty()) {
-                val hints = nextWordHints[previousWord.lowercase()]
-                suggestions = if (hints != null) hints
-                else if (english) listOf("Olá", "Tudo", "Você")
-                else listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
-                return
-            }
-
-            val learned = predictionPrefs.all
-                .filterKeys { it.startsWith(if (english) "pt_word_" else "th_word_") }
-                .mapKeys { it.key.substringAfter(if (english) "pt_word_" else "th_word_") }
-
-            val prefixMatches = dictionary.filter {
-                it.startsWith(typed, ignoreCase = true) && !it.equals(typed, true)
-            }
-
-            val fuzzyMatches = if (prefixMatches.size >= 3 || typed.length < 3) emptyList()
-            else dictionary.filter {
-                !it.equals(typed, true) && editDistance(it, typed) <= 1
-            }
-
-            val ranked = (prefixMatches + fuzzyMatches).distinct().sortedWith(
-                compareByDescending<String> { learned[it] as? Int ?: 0 }
-                    .thenBy { if (it.startsWith(typed, true)) 0 else 1 }
-                    .thenBy { it.length }
-            )
-
-            suggestions = ranked.take(3).let {
-                if (it.isEmpty()) listOf("—", "—", "—") else it
-            }
-        }
-
-        private fun editDistance(a: String, b: String): Int {
-            if (kotlin.math.abs(a.length - b.length) > 1) return 2
-            var previous = IntArray(b.length + 1) { it }
-
-            for (i in a.indices) {
-                val current = IntArray(b.length + 1)
-                current[0] = i + 1
-
-                for (j in b.indices) {
-                    val cost = if (a[i].equals(b[j], true)) 0 else 1
-                    current[j + 1] = minOf(
-                        current[j] + 1,
-                        previous[j + 1] + 1,
-                        previous[j] + cost
-                    )
-                }
-                previous = current
-            }
-            return previous[b.length]
-        }
-
-        private fun rememberWord(word: String) {
-            val cleanWord = word.trim()
-            if (cleanWord.isBlank()) return
-
-            val prefix = if (english) "pt_word_" else "th_word_"
-            val key = prefix + cleanWord
-            val count = predictionPrefs.getInt(key, 0)
-
-            predictionPrefs.edit()
-                .putInt(key, (count + 1).coerceAtMost(1000))
-                .apply()
-
-            previousWord = cleanWord.lowercase()
-        }
-
-        private fun acceptSuggestion(index: Int) {
-            val suggestion = suggestions.getOrNull(index) ?: return
-            if (suggestion == "—") return
-
-            if (typedWord.isNotEmpty()) {
-                currentInputConnection?.deleteSurroundingText(typedWord.length, 0)
-            }
-
-            currentInputConnection?.commitText(suggestion, 1)
-            rememberWord(suggestion)
-            typedWord = ""
-            refreshSuggestions()
-            invalidate()
-        }
-
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val width = MeasureSpec.getSize(widthMeasureSpec)
-            setMeasuredDimension(width, resolveSize(dp(390f).toInt(), heightMeasureSpec))
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            canvas.drawColor(0xFFDADCE0.toInt())
-
-            backgroundBitmap?.let { bitmap ->
-                val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
-                canvas.drawBitmap(bitmap, null, dst, photoPaint)
-
-                val opacity = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
-                    .getInt("overlay_alpha", 18)
-
-                overlayPaint.alpha = opacity.coerceIn(0, 45) * 255 / 100
-                canvas.drawRect(dst, overlayPaint)
-            }
-
-            val pad = dp(4f)
-
-            if (emojiPanel) {
-                drawEmojiPanel(canvas, pad)
-                return
-            }
-
-            val suggestY = pad
-            val gap = dp(4f)
-            val itemW = (width - pad * 2 - gap * 2) / 3f
-
-            suggestions.forEachIndexed { i, word ->
-                val left = pad + i * (itemW + gap)
-                val rect = RectF(left, suggestY, left + itemW, suggestY + dp(30f))
-
-                canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
-                textPaint.textSize = dp(12f)
-                canvas.drawText(word, rect.centerX(), rect.centerY() + dp(4f), textPaint)
-            }
-
-            val detail = detailFor(selectedCharacter)
-            drawWrappedDetail(
-                canvas,
-                detail,
-                width / 2f,
-                pad + dp(43f),
-                width - dp(18f)
-            )
-
-            val keyboardTop = headerHeight
-            val keyboardBottom = height - bottomHeight - pad
-            val rowH = (keyboardBottom - keyboardTop) / 4f
-            val keyGap = dp(4f)
-
-            for (r in rows.indices) {
-                val row = rows[r]
-                val offset = when (r) {
-                    1 -> dp(5f)
-                    2 -> dp(15f)
-                    3 -> dp(28f)
-                    else -> 0f
-                }
-
-                val usable = width - pad * 2 - offset
-                val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
-
-                for (c in row.indices) {
-                    val left = pad + offset + c * (keyWidth + keyGap)
-                    val rect = RectF(
-                        left,
-                        keyboardTop + r * rowH,
-                        left + keyWidth,
-                        keyboardTop + r * rowH + rowH * .96f
-                    )
-
-                    canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
-                    val value = keyOutput(r, c)
-
-                    canvas.save()
-                    canvas.clipRect(
-                        rect.left + dp(2f),
-                        rect.top + dp(1f),
-                        rect.right - dp(2f),
-                        rect.bottom - dp(1f)
-                    )
-
-                    if (r == 0 && c in 1..10 && !english && shifted) {
-                        smallPaint.textSize = dp(9f)
-                        smallPaint.color = 0xFF5F6368.toInt()
-                        canvas.drawText(
-                            rows[r][c],
-                            rect.centerX(),
-                            rect.top + dp(11f),
-                            smallPaint
-                        )
-                    }
-
-                    if (english) {
-                        textPaint.textSize = dp(17f)
-                        textPaint.typeface = Typeface.create(
-                            "sans-serif-medium",
-                            Typeface.NORMAL
-                        )
-                        canvas.drawText(
-                            value,
-                            rect.centerX(),
-                            rect.centerY() + dp(6f),
-                            textPaint
-                        )
-                    } else {
-                        val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
-
-                        if (romanLabel.isNotEmpty()) {
-                            smallPaint.textSize = dp(8f)
-                            smallPaint.color = 0xFF5F6368.toInt()
-                            canvas.drawText(
-                                romanLabel,
-                                rect.centerX(),
-                                rect.top + dp(12f),
-                                smallPaint
-                            )
-                        }
-
-                        textPaint.textSize = dp(19f)
-                        textPaint.typeface = Typeface.create(
-                            "sans-serif",
-           
+        private fun keyOutput(rowIndex: Int, column: Int): String {
+            if (english) return rows
