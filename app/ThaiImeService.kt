@@ -376,4 +376,40 @@ class ThaiImeService : InputMethodService() {
         }
 
         private fun keyOutput(rowIndex: Int, column: Int): String {
-            if (english) return rows
+            if (english) return rows[rowIndex][column]
+            if (shifted && rowIndex == 0) return thaiDigitByColumn[column] ?: shiftedChars[rowIndex][column]
+            return if (shifted) shiftedChars[rowIndex][column] else base[rowIndex][column]
+        }
+
+        private fun keyLabel(rowIndex: Int, column: Int, output: String): String {
+            if (english) return output
+            if (shifted && rowIndex == 0 && column in 1..10) return output
+            return roman[output] ?: shortSymbolLabels[output] ?: output
+        }
+
+        private fun drawWrappedDetail(canvas: Canvas, text: String, centerX: Float, firstBaseline: Float, maxWidth: Float) {
+            smallPaint.textSize = dp(9f)
+            smallPaint.textAlign = Paint.Align.CENTER
+
+            val words = text.split(" ")
+            val lines = mutableListOf<String>()
+            var line = ""
+
+            for (word in words) {
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (smallPaint.measureText(candidate) <= maxWidth || line.isEmpty()) {
+                    line = candidate
+                } else {
+                    lines.add(line)
+                    line = word
+                }
+            }
+
+            if (line.isNotEmpty()) lines.add(line)
+
+            lines.take(2).forEachIndexed { index, value ->
+                var safeLine = value
+                while (safeLine.isNotEmpty() && smallPaint.measureText("$safeLine…") > maxWidth) {
+                    safeLine = safeLine.dropLast(1)
+                }
+                if (safeLine != value) safeLine
