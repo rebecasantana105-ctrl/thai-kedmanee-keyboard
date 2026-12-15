@@ -65,6 +65,54 @@ class MainActivity : Activity() {
             })
         }
         box.addView(seek)
+
+        box.addView(TextView(this).apply {
+            text = "\nEnquadramento da foto"
+            textSize = 16f
+        })
+
+        val fitModeButton = Button(this).apply {
+            fun updateLabel() {
+                text = if (prefs.getBoolean("background_fit_whole", true)) {
+                    "Modo atual: Foto inteira · tocar para preencher"
+                } else {
+                    "Modo atual: Preencher teclado · tocar para foto inteira"
+                }
+            }
+            updateLabel()
+            setOnClickListener {
+                val next = !prefs.getBoolean("background_fit_whole", true)
+                prefs.edit().putBoolean("background_fit_whole", next).apply()
+                updateLabel()
+            }
+        }
+        box.addView(fitModeButton)
+
+        box.addView(TextView(this).apply {
+            text = "Ajuste o zoom. Em Foto inteira, a imagem aparece completa sem ser esticada."
+            textSize = 13f
+        })
+
+        val zoomSeek = SeekBar(this).apply {
+            max = 175
+            progress = (prefs.getInt("background_zoom", 100) - 25).coerceIn(0, 175)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        prefs.edit().putInt("background_zoom", value + 25).apply()
+                    }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        box.addView(zoomSeek)
+
+        box.addView(TextView(this).apply {
+            text = "25%  ·  Menor zoom                 Maior zoom  ·  200%"
+            textSize = 12f
+        })
+
         setContentView(box)
     }
 

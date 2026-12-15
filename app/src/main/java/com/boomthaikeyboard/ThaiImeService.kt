@@ -258,11 +258,35 @@ class ThaiImeService : InputMethodService() {
             super.onDraw(canvas)
             canvas.drawColor(0xFFDADCE0.toInt())
             backgroundBitmap?.let { bitmap ->
-                val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
+                // Mantém a proporção original da foto: nunca estica nem achata.
+                // O controle da tela inicial ajusta o zoom em torno do centro.
+                val prefs = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
+                val zoom = prefs.getInt("background_zoom", 100).coerceIn(25, 200) / 100f
+                val fitWholePhoto = prefs.getBoolean("background_fit_whole", true)
+                val widthScale = width.toFloat() / bitmap.width.toFloat()
+                val heightScale = height.toFloat() / bitmap.height.toFloat()
+                // "Foto inteira" usa fit-center; "Preencher" usa center-crop.
+                val baseScale = if (fitWholePhoto) {
+                    minOf(widthScale, heightScale)
+                } else {
+                    maxOf(widthScale, heightScale)
+                }
+                val drawScale = baseScale * zoom
+                val drawWidth = bitmap.width * drawScale
+                val drawHeight = bitmap.height * drawScale
+                val left = (width - drawWidth) / 2f
+                val top = (height - drawHeight) / 2f
+                val dst = RectF(left, top, left + drawWidth, top + drawHeight)
+
+                canvas.save()
+                canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
                 canvas.drawBitmap(bitmap, null, dst, photoPaint)
-                val opacity = getSharedPreferences("keyboard_settings", MODE_PRIVATE).getInt("overlay_alpha", 18)
+                canvas.restore()
+
+                val keyboardBounds = RectF(0f, 0f, width.toFloat(), height.toFloat())
+                val opacity = prefs.getInt("overlay_alpha", 18)
                 overlayPaint.alpha = opacity.coerceIn(0, 45) * 255 / 100
-                canvas.drawRect(dst, overlayPaint)
+                canvas.drawRect(keyboardBounds, overlayPaint)
             }
 
             // Teclas mais transparentes para a foto aparecer com maior destaque.
