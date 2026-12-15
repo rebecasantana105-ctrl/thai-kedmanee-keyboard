@@ -48,6 +48,7 @@ class ThaiImeService : InputMethodService() {
         private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3D7DC.toInt() }
         private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAED.toInt() }
         private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDADCE0.toInt() }
+        private val infoPanelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8000000.toInt() }
 
         private var shifted = false
         private var english = false
@@ -93,7 +94,17 @@ class ThaiImeService : InputMethodService() {
             "สวัสดี", "สบาย", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
             "รัก", "รักคุณ", "คิดถึง", "กิน", "กินข้าว", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
             "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย", "ภาษา", "ไทย",
-            "เรียน", "ทำงาน", "บ้าน", "เพื่อน", "ดี", "มาก", "ได้", "แล้ว", "ไหม", "ค่ะ", "ครับ"
+            "เรียน", "ทำงาน", "บ้าน", "เพื่อน", "ดี", "มาก", "ได้", "แล้ว", "ไหม", "ค่ะ", "ครับ",
+            "สวัสดีครับ", "สวัสดีค่ะ", "ยินดี", "ยินดีที่ได้รู้จัก", "ชื่อ", "ชื่ออะไร", "มาจาก", "ประเทศ",
+            "ประเทศไทย", "บราซิล", "ภาษาอังกฤษ", "ภาษาโปรตุเกส", "พูด", "ฟัง", "อ่าน", "เขียน", "เข้าใจ",
+            "ไม่เข้าใจ", "ช่วย", "ช่วยด้วย", "หน่อย", "ขอ", "ได้ไหม", "เท่าไหร่", "ราคา", "วันนี้", "คืนนี้",
+            "ตอนเช้า", "ตอนเย็น", "เวลา", "กี่โมง", "สวย", "น่ารัก", "หล่อ", "เก่ง", "สนุก", "เหนื่อย",
+            "หิว", "อร่อย", "น้ำเปล่า", "กาแฟ", "ชา", "อาหาร", "ร้านอาหาร", "โรงแรม", "ห้องน้ำ",
+            "สถานี", "รถไฟ", "รถเมล์", "สนามบิน", "กรุงเทพ", "ข้างหน้า", "ข้างหลัง", "ซ้าย", "ขวา",
+            "ร้อน", "หนาว", "ฝน", "อากาศ", "ครอบครัว", "แม่", "พ่อ", "พี่", "น้อง", "ผู้ชาย", "ผู้หญิง",
+            "เพลง", "หนัง", "นักแสดง", "ศิลปิน", "แฟน", "แฟนคลับ", "ถ่ายรูป", "รูปภาพ", "เจอกัน", "บาย",
+            "ขอให้", "โชคดี", "สุขสันต์วันเกิด", "รักนะ", "รักมาก", "เป็นห่วง", "เก็บไว้", "รอ", "เร็ว",
+            "ช้า", "เข้า", "ออก", "เปิด", "ปิด", "ซื้อ", "ขาย", "เงิน", "บัตร", "โทรศัพท์", "อินเทอร์เน็ต"
         )
         private val portugueseDictionary = listOf(
             "a", "agora", "ainda", "amanhã", "amor", "aqui", "bem", "bom", "boa", "casa", "com", "como",
@@ -101,7 +112,18 @@ class ThaiImeService : InputMethodService() {
             "faz", "foi", "gosto", "hoje", "isso", "mais", "mas", "me", "mesmo", "minha", "muito",
             "não", "nao", "nós", "obrigada", "obrigado", "oi", "olá", "ola", "onde", "para", "porque",
             "por", "que", "queria", "quero", "se", "sempre", "sim", "sobre", "também", "tambem", "te",
-            "tudo", "um", "uma", "vai", "você", "voces", "vocês", "vou"
+            "tudo", "um", "uma", "vai", "você", "voces", "vocês", "vou",
+            "aberto", "abrir", "acabar", "acontecer", "ajuda", "alguém", "alguma", "algum", "antes",
+            "apesar", "aprender", "aquela", "aquele", "aqui", "assim", "atualmente", "através",
+            "beleza", "bonito", "bonita", "buscar", "caminho", "cantar", "carinho", "certo", "certeza",
+            "chegar", "coisa", "conseguir", "contigo", "continuar", "coragem", "dançar", "depois",
+            "desculpa", "diferente", "difícil", "direito", "dizer", "encontrar", "enquanto", "entender",
+            "escrever", "esperar", "especial", "feliz", "final", "ficar", "filme", "fazer", "gente",
+            "grande", "guardar", "história", "hoje", "importante", "incrível", "junto", "juntos",
+            "lembrar", "lindo", "linda", "longe", "melhor", "momento", "música", "nunca", "obrigada",
+            "obrigado", "outra", "outro", "palavra", "pensar", "perto", "pessoa", "poder", "precisar",
+            "primeiro", "próximo", "quando", "quanto", "querer", "realmente", "receber", "saudade",
+            "sentir", "sempre", "talvez", "tentar", "trabalho", "verdade", "viagem", "vida", "viver"
         )
         private val nextWordHints = mapOf(
             "eu" to listOf("vou", "quero", "gosto"), "você" to listOf(" está", " pode", " vai"),
@@ -274,8 +296,12 @@ class ThaiImeService : InputMethodService() {
                 val drawScale = baseScale * zoom
                 val drawWidth = bitmap.width * drawScale
                 val drawHeight = bitmap.height * drawScale
-                val left = (width - drawWidth) / 2f
-                val top = (height - drawHeight) / 2f
+                val horizontal = prefs.getInt("background_offset_x", 0).coerceIn(-100, 100) / 100f
+                val vertical = prefs.getInt("background_offset_y", 0).coerceIn(-100, 100) / 100f
+                val overflowX = maxOf(0f, drawWidth - width)
+                val overflowY = maxOf(0f, drawHeight - height)
+                val left = (width - drawWidth) / 2f - horizontal * overflowX / 2f
+                val top = (height - drawHeight) / 2f - vertical * overflowY / 2f
                 val dst = RectF(left, top, left + drawWidth, top + drawHeight)
 
                 canvas.save()
@@ -313,12 +339,21 @@ class ThaiImeService : InputMethodService() {
             }
 
             val detail = detailFor(selectedCharacter)
-            drawWrappedDetail(canvas, detail, width / 2f, pad + dp(43f), width - dp(18f))
-
-            // Legenda restaurada das classes das consoantes.
+            val hasPhotoForInfo = backgroundBitmap != null
+            if (hasPhotoForInfo) {
+                val infoRect = RectF(dp(8f), pad + dp(31f), width - dp(8f), pad + dp(84f))
+                canvas.drawRoundRect(infoRect, dp(8f), dp(8f), infoPanelPaint)
+            }
             smallPaint.textSize = dp(9f)
-            smallPaint.color = 0xFF5F6368.toInt()
+            smallPaint.color = if (hasPhotoForInfo) 0xFFFFFFFF.toInt() else 0xFF303238.toInt()
+            if (hasPhotoForInfo) smallPaint.setShadowLayer(dp(2f), 0f, dp(1f), 0xFF000000.toInt())
+            drawWrappedDetail(canvas, detail, width / 2f, pad + dp(43f), width - dp(24f))
+
+            // Legenda das classes com contraste reforçado sobre qualquer foto.
+            smallPaint.textSize = dp(9f)
+            smallPaint.color = if (hasPhotoForInfo) 0xFFFFFFFF.toInt() else 0xFF303238.toInt()
             canvas.drawText("Classes: Alta  •  Média  •  Baixa", width / 2f, pad + dp(76f), smallPaint)
+            smallPaint.clearShadowLayer()
 
             val keyboardTop = headerHeight
             val keyboardBottom = height - bottomHeight - pad

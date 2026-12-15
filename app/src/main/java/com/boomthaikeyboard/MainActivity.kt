@@ -113,6 +113,50 @@ class MainActivity : Activity() {
             textSize = 12f
         })
 
+        box.addView(TextView(this).apply {
+            text = "\\nRecortar e posicionar a foto"
+            textSize = 16f
+        })
+
+        box.addView(TextView(this).apply {
+            text = "Posição horizontal (esquerda ↔ direita)"
+            textSize = 13f
+        })
+        val horizontalSeek = SeekBar(this).apply {
+            max = 200
+            progress = prefs.getInt("background_offset_x", 0).coerceIn(-100, 100) + 100
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) prefs.edit().putInt("background_offset_x", value - 100).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        box.addView(horizontalSeek)
+
+        box.addView(TextView(this).apply {
+            text = "Posição vertical (cima ↕ baixo)"
+            textSize = 13f
+        })
+        val verticalSeek = SeekBar(this).apply {
+            max = 200
+            progress = prefs.getInt("background_offset_y", 0).coerceIn(-100, 100) + 100
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) prefs.edit().putInt("background_offset_y", value - 100).apply()
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        box.addView(verticalSeek)
+
+        box.addView(TextView(this).apply {
+            text = "Use o zoom e as posições para escolher qual parte da foto aparece no teclado."
+            textSize = 12f
+        })
+
         setContentView(box)
     }
 
