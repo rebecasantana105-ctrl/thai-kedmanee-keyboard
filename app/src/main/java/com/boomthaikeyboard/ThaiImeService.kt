@@ -1,3 +1,4 @@
+
 package com.boomthaikeyboard
 
 import android.inputmethodservice.InputMethodService
@@ -15,8 +16,6 @@ import android.view.inputmethod.EditorInfo
 import android.app.AlertDialog
 import android.widget.EditText
 import android.text.InputType
-import android.os.Handler
-import android.os.Looper
 
 class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
@@ -39,14 +38,6 @@ class ThaiImeService : InputMethodService() {
         private var typedWord = ""
         private var suggestions = listOf("สวัสดี", "ขอบคุณ", "ไม่เป็นไร")
         private var previousWord = ""
-
-        private val accentHandler = Handler(Looper.getMainLooper())
-        private var accentLongPressRunnable: Runnable? = null
-        private var accentLongPressTriggered = false
-        private var accentPressKey: String? = null
-        private var accentDownX = 0f
-        private var accentDownY = 0f
-
         private var emojiPanel = false
         private var emojiCategory = 0
         private var emojiSearch = ""
@@ -62,22 +53,18 @@ class ThaiImeService : InputMethodService() {
             listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","✨","🔥","💯","✅","❌","⚠️","⭐","➕","➖","❓","❗"),
             listOf("🇧🇷","🇹🇭","🇺🇸","🇬🇧","🇯🇵","🇰🇷","🇫🇷","🇩🇪","🇮🇹","🇪🇸","🇵🇹","🇨🇦","🇦🇺","🇲🇽","🇦🇷")
         )
-
         private val predictionPrefs by lazy {
             getSharedPreferences("keyboard_predictions", MODE_PRIVATE)
         }
-
         private var backgroundBitmap: Bitmap? = null
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18000000.toInt() }
-
         private val thaiDictionary = listOf(
             "สวัสดี", "สบาย", "สบายดี", "สบายดีไหม", "ขอบคุณ", "ขอโทษ", "ไม่", "ไม่เป็นไร", "ใช่", "ไม่ใช่",
             "รัก", "รักคุณ", "คิดถึง", "กิน", "กินข้าว", "ข้าว", "น้ำ", "ไป", "มา", "อะไร", "ที่ไหน",
             "วันนี้", "พรุ่งนี้", "เมื่อวาน", "ฉัน", "คุณ", "เขา", "เรา", "คน", "ภาษาไทย", "ภาษา", "ไทย",
             "เรียน", "ทำงาน", "บ้าน", "เพื่อน", "ดี", "มาก", "ได้", "แล้ว", "ไหม", "ค่ะ", "ครับ"
         )
-
         private val portugueseDictionary = listOf(
             "a", "agora", "ainda", "amanhã", "amor", "aqui", "bem", "bom", "boa", "casa", "com", "como",
             "coração", "de", "dia", "diva", "do", "ela", "ele", "em", "então", "está", "estou", "eu",
@@ -86,7 +73,6 @@ class ThaiImeService : InputMethodService() {
             "por", "que", "queria", "quero", "se", "sempre", "sim", "sobre", "também", "tambem", "te",
             "tudo", "um", "uma", "vai", "você", "voces", "vocês", "vou"
         )
-
         private val nextWordHints = mapOf(
             "eu" to listOf("vou", "quero", "gosto"), "você" to listOf(" está", " pode", " vai"),
             "voce" to listOf(" está", " pode", " vai"), "muito" to listOf(" bom", " obrigada", " obrigada"),
@@ -99,14 +85,12 @@ class ThaiImeService : InputMethodService() {
             listOf("a","s","d","f","g","h","j","k","l",";","'"),
             listOf("z","x","c","v","b","n","m",",",".","/")
         )
-
         private val base = listOf(
             listOf("_","ๅ","/","-","ภ","ถ","ุ","ึ","ค","ต","จ","ข","ช"),
             listOf("ๆ","ไ","ำ","พ","ะ","ั","ี","ร","น","ย","บ","ล","ฃ"),
             listOf("ฟ","ห","ก","ด","เ","้","่","า","ส","ว","ง"),
             listOf("ผ","ป","แ","อ","ิ","ื","ท","ม","ใ","ฝ")
         )
-
         private val shiftedChars = listOf(
             listOf("%","+","๑","๒","๓","๔","ู","฿","๕","๖","๗","๘","๙"),
             listOf("๐","\"","ฎ","ฑ","ธ","ํ","๊","ณ","ฯ","ญ","ฐ",",","ฅ"),
@@ -131,7 +115,6 @@ class ThaiImeService : InputMethodService() {
             "ส" to "So Suea|s|Alta", "ห" to "Ho Hip|h|Alta", "ฬ" to "Lo Chula|l|Baixa",
             "อ" to "O Ang|o|Média", "ฮ" to "Ho Nokhuk|h|Baixa"
         )
-
         private val roman = mapOf(
             "ก" to "k", "ข" to "kh", "ฃ" to "kh", "ค" to "kh", "ฅ" to "kh", "ฆ" to "kh", "ง" to "ng",
             "จ" to "ch", "ฉ" to "ch", "ช" to "ch", "ซ" to "s", "ฌ" to "ch", "ญ" to "y", "ฎ" to "d", "ฏ" to "t",
@@ -143,7 +126,6 @@ class ThaiImeService : InputMethodService() {
             "ุ" to "u", "ู" to "uu", "เ" to "e", "แ" to "ae", "โ" to "o", "ใ" to "ai", "ไ" to "ai",
             "็" to "curta", "่" to "ek", "้" to "tho", "๊" to "tri", "๋" to "chat", "ํ" to "n", "์" to "sil."
         )
-
         private val vowelInfo = mapOf(
             "ะ" to "a · curta", "ั" to "a · curta", "า" to "aa · longa", "ำ" to "am · vogal + m",
             "ิ" to "i · curta", "ี" to "ii · longa", "ึ" to "ue · curta", "ื" to "uee · longa",
@@ -229,7 +211,6 @@ class ThaiImeService : InputMethodService() {
             refreshSuggestions()
             invalidate()
         }
-
         private val bottomHeight get() = dp(48f)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -247,19 +228,15 @@ class ThaiImeService : InputMethodService() {
                 overlayPaint.alpha = opacity.coerceIn(0, 45) * 255 / 100
                 canvas.drawRect(dst, overlayPaint)
             }
-
             val pad = dp(4f)
-
             if (emojiPanel) {
                 drawEmojiPanel(canvas, pad)
                 return
             }
-
             // Barra permanente de sugestões, presente nos dois idiomas.
             val suggestY = pad
             val gap = dp(4f)
             val itemW = (width - pad * 2 - gap * 2) / 3f
-
             suggestions.forEachIndexed { i, word ->
                 val left = pad + i * (itemW + gap)
                 val rect = RectF(left, suggestY, left + itemW, suggestY + dp(30f))
@@ -267,7 +244,6 @@ class ThaiImeService : InputMethodService() {
                 textPaint.textSize = dp(12f)
                 canvas.drawText(word, rect.centerX(), rect.centerY() + dp(4f), textPaint)
             }
-
             val detail = detailFor(selectedCharacter)
             drawWrappedDetail(canvas, detail, width / 2f, pad + dp(43f), width - dp(18f))
 
@@ -275,19 +251,16 @@ class ThaiImeService : InputMethodService() {
             val keyboardBottom = height - bottomHeight - pad
             val rowH = (keyboardBottom - keyboardTop) / 4f
             val keyGap = dp(4f)
-
             for (r in rows.indices) {
                 val row = rows[r]
                 val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
                 val usable = width - pad * 2 - offset
                 val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
-
                 for (c in row.indices) {
                     val left = pad + offset + c * (keyWidth + keyGap)
                     val rect = RectF(left, keyboardTop + r * rowH, left + keyWidth, keyboardTop + r * rowH + rowH * .96f)
                     canvas.drawRoundRect(rect, dp(6f), dp(6f), keyPaint)
                     val value = keyOutput(r, c)
-
                     canvas.save()
                     canvas.clipRect(rect.left + dp(2f), rect.top + dp(1f), rect.right - dp(2f), rect.bottom - dp(1f))
 
@@ -309,17 +282,14 @@ class ThaiImeService : InputMethodService() {
                             smallPaint.color = 0xFF5F6368.toInt()
                             canvas.drawText(romanLabel, rect.centerX(), rect.top + dp(12f), smallPaint)
                         }
-
                         textPaint.textSize = dp(19f)
                         textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                         canvas.drawText(value, rect.centerX(), rect.centerY() + dp(7f), textPaint)
                     }
-
                     textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                     canvas.restore()
                 }
             }
-
             val y = height - bottomHeight
             drawSpecial(canvas, RectF(pad, y, width * .14f, height - pad), "⇧")
             drawSpecial(canvas, RectF(width * .15f, y, width * .29f, height - pad), "⌫")
@@ -350,26 +320,283 @@ class ThaiImeService : InputMethodService() {
             "c" to listOf("ç")
         )
 
-        // Identifica a tecla pressionada no teclado PT-BR.
-        private fun accentKeyAt(x: Float, y: Float): String? {
-            if (!english || y < headerHeight || y >= height - bottomHeight) return null
+        private fun showAccentPicker(base: String) {
+            val options = portugueseAccents[base.lowercase()] ?: return
+            val upper = base.firstOrNull()?.isUpperCase() == true
+            val display = if (upper) options.map { it.uppercase() } else options
+            AlertDialog.Builder(this@ThaiImeService)
+                .setTitle("Acentos de ${base.lowercase()}")
+                .setItems(display.toTypedArray()) { _, which ->
+                    val chosen = display[which]
+                    currentInputConnection?.commitText(chosen, 1)
+                    typedWord += chosen
+                    refreshSuggestions()
+                    invalidate()
+                }
+                .show()
+        }
 
-            val pad = dp(4f)
+        private fun keyOutput(rowIndex: Int, column: Int): String {
+            if (english) return rows[rowIndex][column]
+            if (shifted && rowIndex == 0) return thaiDigitByColumn[column] ?: shiftedChars[rowIndex][column]
+            return if (shifted) shiftedChars[rowIndex][column] else base[rowIndex][column]
+        }
+
+        private fun keyLabel(rowIndex: Int, column: Int, output: String): String {
+            if (english) return output
+            if (shifted && rowIndex == 0 && column in 1..10) return output
+            return roman[output] ?: shortSymbolLabels[output] ?: output
+        }
+
+        private fun drawWrappedDetail(canvas: Canvas, text: String, centerX: Float, firstBaseline: Float, maxWidth: Float) {
+            smallPaint.textSize = dp(9f)
+            smallPaint.textAlign = Paint.Align.CENTER
+            val words = text.split(" ")
+            val lines = mutableListOf<String>()
+            var line = ""
+            for (word in words) {
+                val candidate = if (line.isEmpty()) word else "$line $word"
+                if (smallPaint.measureText(candidate) <= maxWidth || line.isEmpty()) {
+                    line = candidate
+                } else {
+                    lines.add(line)
+                    line = word
+                }
+            }
+            if (line.isNotEmpty()) lines.add(line)
+            lines.take(2).forEachIndexed { index, value ->
+                var safeLine = value
+                while (safeLine.isNotEmpty() && smallPaint.measureText("$safeLine…") > maxWidth) {
+                    safeLine = safeLine.dropLast(1)
+                }
+                if (safeLine != value) safeLine += "…"
+                canvas.drawText(safeLine, centerX, firstBaseline + index * dp(11f), smallPaint)
+            }
+        }
+
+        private fun detailFor(char: String): String {
+            val thaiDigits = mapOf(
+                "๑" to "1 · número tailandês um",
+                "๒" to "2 · número tailandês dois",
+                "๓" to "3 · número tailandês três",
+                "๔" to "4 · número tailandês quatro",
+                "๕" to "5 · número tailandês cinco",
+                "๖" to "6 · número tailandês seis",
+                "๗" to "7 · número tailandês sete",
+                "๘" to "8 · número tailandês oito",
+                "๙" to "9 · número tailandês nove",
+                "๐" to "0 · número tailandês zero"
+            )
+            thaiDigits[char]?.let { return "$char  ·  $it" }
+
+            val consonant = consonants[char]
+            if (consonant != null) {
+                val p = consonant.split("|")
+                return "$char  ·  ${p[0]}  ·  ${p[1]}  ·  classe ${p[2]}"
+            }
+            val vowel = vowelInfo[char]
+            if (vowel != null) return "$char  ·  $vowel"
+            val sign = when (char) {
+                "่" -> "่ · mai ek (marca de tom)"
+                "้" -> "้ · mai tho (marca de tom)"
+                "๊" -> "๊ · mai tri (marca de tom)"
+                "๋" -> "๋ · mai chattawa (marca de tom)"
+                "์" -> "์ · thanthakhat (indica letra não pronunciada)"
+                "็" -> "็ · mai taikhu (marca vogal curta em certas grafias)"
+                else -> "$char · sinal / caractere auxiliar"
+            }
+            return sign
+        }
+
+        private fun drawSpecial(canvas: Canvas, rect: RectF, label: String) {
+            canvas.drawRoundRect(rect, dp(6f), dp(6f), specialPaint)
+            textPaint.textSize = dp(if (label == "espaço") 12f else 17f)
+            canvas.drawText(label, rect.centerX(), rect.centerY() + dp(6f), textPaint)
+        }
+
+        private fun drawEmojiPanel(canvas: Canvas, pad: Float) {
+            val headerY = pad
+            textPaint.textSize = dp(15f)
+            textPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText("Emojis", pad + dp(4f), headerY + dp(19f), textPaint)
+            textPaint.textAlign = Paint.Align.CENTER
+            val searchRect = RectF(width - dp(48f), pad, width - pad, pad + dp(30f))
+            canvas.drawRoundRect(searchRect, dp(8f), dp(8f), selectedPaint)
+            textPaint.textSize = dp(18f)
+            canvas.drawText("⌕", searchRect.centerX(), searchRect.centerY() + dp(6f), textPaint)
+            val tabsTop = pad + dp(38f)
+            val tabW = (width - pad * 2) / emojiCategories.size
+            emojiCategories.forEachIndexed { i, label ->
+                val rect = RectF(pad + i * tabW, tabsTop, pad + (i + 1) * tabW, tabsTop + dp(34f))
+                if (i == emojiCategory) canvas.drawRoundRect(rect, dp(6f), dp(6f), selectedPaint)
+                textPaint.textSize = dp(10f)
+                canvas.drawText(listOf("◷","☺","🐾","🍎","⚽","✈","💡","♡","旗")[i], rect.centerX(), rect.centerY() + dp(4f), textPaint)
+            }
+            val gridTop = tabsTop + dp(42f)
+            val bottom = height - bottomHeight - pad
+            val recent = predictionPrefs.getString("emoji_recent", "")!!.split("|").filter { it.isNotBlank() }
+            val source = if (emojiCategory == 0) (recent.ifEmpty { listOf("😊","😂","❤️","🥹","😍","🙏","✨","😭","💜","👍","🎉","🐱") }) else emojiSets[emojiCategory]
+            val filtered = if (emojiSearch.isNotBlank()) searchEmojis(emojiSearch) else source
+            val cols = 8
+            val cellW = (width - pad * 2) / cols
+            val cellH = dp(42f)
+            filtered.take(80).forEachIndexed { i, emoji ->
+                val row = i / cols
+                val col = i % cols
+                val cx = pad + col * cellW + cellW / 2
+                val cy = gridTop + row * cellH + cellH / 2
+                if (cy + cellH / 2 < bottom) {
+                    textPaint.textSize = dp(25f)
+                    canvas.drawText(emoji, cx, cy + dp(9f), textPaint)
+                }
+            }
+            drawSpecial(canvas, RectF(pad, height - bottomHeight, width * .30f, height - pad), "ABC")
+            drawSpecial(canvas, RectF(width * .31f, height - bottomHeight, width - pad, height - pad), "😊")
+        }
+
+        private fun searchEmojis(query: String): List<String> {
+            val q = query.lowercase().trim()
+            val matches = mapOf(
+                "amor" to listOf("❤️","🧡","💛","💚","💙","💜","🤍","💕","💞","😍","🥰","😘"),
+                "coração" to listOf("❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","💕"),
+                "feliz" to listOf("😀","😃","😄","😁","😊","🥰","😍","🥳","✨"),
+                "triste" to listOf("🥹","😭","😢","🥺","💔"),
+                "riso" to listOf("😂","🤣","😆","😅","😁"),
+                "gato" to listOf("🐱","😺","😸","😹","😻","😼","😽","🙀","😿","😾"),
+                "cachorro" to listOf("🐶","🐕","🦮","🐩","🐾"),
+                "comida" to emojiSets[3], "fruta" to listOf("🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍒","🍑","🥭","🍍"),
+                "brasil" to listOf("🇧🇷"), "tailândia" to listOf("🇹🇭"), "festa" to listOf("🎉","🎊","🥳","🎂","🎁"),
+                "obrigado" to listOf("🙏","❤️","🥰"), "oi" to listOf("👋","😊","😀")
+            )
+            return matches.entries.firstOrNull { q == it.key || it.key.startsWith(q) }?.value ?:
+                emojiSets.flatten().distinct().filter { it.contains(q, true) }
+        }
+
+        private fun openEmojiSearch() {
+            val input = EditText(this@ThaiImeService).apply {
+                hint = "Pesquisar emojis"
+                inputType = InputType.TYPE_CLASS_TEXT
+                setSingleLine(true)
+            }
+            AlertDialog.Builder(this@ThaiImeService)
+                .setTitle("Pesquisar emojis")
+                .setView(input)
+                .setPositiveButton("Pesquisar") { _, _ ->
+                    emojiSearch = input.text.toString().trim()
+                    invalidate()
+                }
+                .setNegativeButton("Limpar") { _, _ -> emojiSearch = ""; invalidate() }
+                .show()
+        }
+
+        private fun insertEmoji(emoji: String) {
+            currentInputConnection?.commitText(emoji, 1)
+            val recent = predictionPrefs.getString("emoji_recent", "")!!.split("|").filter { it.isNotBlank() }
+            val updated = (listOf(emoji) + recent.filterNot { it == emoji }).take(30)
+            predictionPrefs.edit().putString("emoji_recent", updated.joinToString("|")).apply()
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (event.action != MotionEvent.ACTION_UP) return true
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            val x = event.x; val y = event.y; val pad = dp(4f)
+            if (emojiPanel) {
+                if (y >= height - bottomHeight) {
+                    if (x < width * .30f) { emojiPanel = false; emojiSearch = "" }
+                    else openEmojiSearch()
+                    invalidate(); return true
+                }
+                val tabsTop = pad + dp(38f)
+                if (y < pad + dp(34f) && x > width - dp(54f)) { openEmojiSearch(); return true }
+                if (y in tabsTop..(tabsTop + dp(34f))) {
+                    emojiCategory = ((x - pad) / ((width - pad * 2) / emojiCategories.size)).toInt().coerceIn(0, emojiCategories.lastIndex)
+                    emojiSearch = ""
+                    invalidate(); return true
+                }
+                val recent = predictionPrefs.getString("emoji_recent", "")!!.split("|").filter { it.isNotBlank() }
+                val source = if (emojiCategory == 0) (recent.ifEmpty { listOf("😊","😂","❤️","🥹","😍","🙏","✨","😭","💜","👍","🎉","🐱") }) else emojiSets[emojiCategory]
+                val filtered = if (emojiSearch.isNotBlank()) searchEmojis(emojiSearch) else source
+                val gridTop = tabsTop + dp(42f)
+                val cellW = (width - pad * 2) / 8f
+                val cellH = dp(42f)
+                val col = ((x - pad) / cellW).toInt()
+                val row = ((y - gridTop) / cellH).toInt()
+                val index = row * 8 + col
+                if (col in 0..7 && row >= 0 && index in filtered.indices) insertEmoji(filtered[index])
+                invalidate(); return true
+            }
+            if (y < pad + dp(34f)) {
+                val gap = dp(4f)
+                val itemW = (width - pad * 2 - gap * 2) / 3f
+                val index = ((x - pad) / (itemW + gap)).toInt()
+                if (index in 0..2) acceptSuggestion(index)
+                return true
+            }
+            if (y >= height - bottomHeight) {
+                val fraction = x / width
+                when {
+                    fraction < .15f -> shifted = !shifted
+                    fraction < .30f -> {
+                        currentInputConnection?.deleteSurroundingText(1, 0)
+                        if (typedWord.isNotEmpty()) typedWord = typedWord.dropLast(1)
+                        refreshSuggestions()
+                    }
+                    fraction < .45f -> {
+                        english = !english
+                        typedWord = ""
+                        previousWord = ""
+                        refreshSuggestions()
+                    }
+                    fraction < .60f -> {
+                        emojiPanel = true
+                        emojiCategory = 0
+                        emojiSearch = ""
+                    }
+                    fraction < .84f -> {
+                        rememberWord(typedWord)
+                        currentInputConnection?.commitText(" ", 1)
+                        typedWord = ""
+                        refreshSuggestions()
+                    }
+                    else -> {
+                        rememberWord(typedWord)
+                        currentInputConnection?.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
+                        typedWord = ""
+                        previousWord = ""
+                        refreshSuggestions()
+                    }
+                }
+                invalidate(); return true
+            }
             val keyboardTop = headerHeight
             val keyboardBottom = height - bottomHeight - pad
             val rowH = (keyboardBottom - keyboardTop) / 4f
-
-            if (rowH <= 0f) return null
-
-            val rowIndex = ((y - keyboardTop) / rowH).toInt().coerceIn(0, 3)
-            val row = rows[rowIndex]
-
-            val offset = when (rowIndex) {
-                1 -> dp(5f)
-                2 -> dp(15f)
-                3 -> dp(28f)
-                else -> 0f
+            val r = ((y - keyboardTop) / rowH).toInt().coerceIn(0, 3)
+            val row = rows[r]
+            val offset = when (r) { 1 -> dp(5f); 2 -> dp(15f); 3 -> dp(28f); else -> 0f }
+            val keyGap = dp(4f); val usable = width - pad * 2 - offset
+            val keyWidth = (usable - keyGap * (row.size - 1)) / row.size
+            val column = ((x - pad - offset) / (keyWidth + keyGap)).toInt()
+            if (column in row.indices) {
+                val output = keyOutput(r, column)
+                if (english && event.eventTime - event.downTime >= 300L && portugueseAccents.containsKey(output.lowercase())) {
+                    showAccentPicker(output)
+                    return true
+                }
+                if (!english) selectedCharacter = output
+                currentInputConnection?.commitText(output, 1)
+                if (output.any { it.isLetter() || it in '\u0E00'..'\u0E7F' }) {
+                    typedWord += output
+                    refreshSuggestions()
+                } else if (output.isNotBlank()) {
+                    rememberWord(typedWord)
+                    typedWord = ""
+                    refreshSuggestions()
+                }
+                if (shifted) shifted = false
+                invalidate()
             }
-
-            val keyGap = dp(4f)
-    
+            return true
+        }
+    }
+}
