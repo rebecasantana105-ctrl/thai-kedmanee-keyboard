@@ -57,6 +57,25 @@ class ThaiImeService : InputMethodService() {
             getSharedPreferences("keyboard_predictions", MODE_PRIVATE)
         }
         private var backgroundBitmap: Bitmap? = null
+        private fun loadKeyboardBackground() {
+    val uriText = getSharedPreferences("keyboard_settings", MODE_PRIVATE)
+        .getString("background_uri", null)
+
+    if (uriText == loadedBackgroundUri) return
+
+    loadedBackgroundUri = uriText
+    backgroundBitmap = null
+
+    if (uriText.isNullOrBlank()) return
+
+    try {
+        contentResolver.openInputStream(Uri.parse(uriText))?.use { stream ->
+            backgroundBitmap = BitmapFactory.decodeStream(stream)
+        }
+    } catch (_: Exception) {
+        backgroundBitmap = null
+    }
+}
         private val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x18000000.toInt() }
         private val thaiDictionary = listOf(
@@ -91,12 +110,12 @@ class ThaiImeService : InputMethodService() {
             listOf("ฟ","ห","ก","ด","เ","้","่","า","ส","ว","ง"),
             listOf("ผ","ป","แ","อ","ิ","ื","ท","ม","ใ","ฝ")
         )
-        private val shiftedChars = listOf(
-            listOf("%","+","๑","๒","๓","๔","ู","฿","๕","๖","๗","๘","๙"),
-            listOf("๐","\"","ฎ","ฑ","ธ","ํ","๊","ณ","ฯ","ญ","ฐ",",","ฅ"),
-            listOf("ฤ","ฆ","ฏ","โ","ฌ","็","๋","ษ","ศ","ซ","."),
-            listOf("(",")","ฉ","ฮ","ฺ","์","?","ฒ","ฬ","ฦ")
-        )
+       private val shiftedChars = listOf(
+    listOf("%","๑","๒","๓","๔","๕","๖","๗","๘","๙","๐","-","="),
+    listOf("๐","\"","ฎ","ฑ","ธ","ํ","๊","ณ","ฯ","ญ","ฐ",",","ฅ"),
+    listOf("ฤ","ฆ","ฏ","โ","ฌ","็","๋","ษ","ศ","ซ","."),
+    listOf("(",")","ฉ","ฮ","ฺ","์","?","ฒ","ฬ","ฦ")
+)
 
         private val consonants = mapOf(
             "ก" to "Ko Kai|k|Média", "ข" to "Kho Khai|kh|Alta", "ฃ" to "Kho Khuat|kh|Alta (obsoleta)",
@@ -220,6 +239,7 @@ class ThaiImeService : InputMethodService() {
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            loadKeyboardBackground()
             canvas.drawColor(0xFFDADCE0.toInt())
             backgroundBitmap?.let { bitmap ->
                 val dst = RectF(0f, 0f, width.toFloat(), height.toFloat())
@@ -334,18 +354,6 @@ class ThaiImeService : InputMethodService() {
                     invalidate()
                 }
                 .show()
-        }
-
-        private fun keyOutput(rowIndex: Int, column: Int): String {
-            if (english) return rows[rowIndex][column]
-            if (shifted && rowIndex == 0) return thaiDigitByColumn[column] ?: shiftedChars[rowIndex][column]
-            return if (shifted) shiftedChars[rowIndex][column] else base[rowIndex][column]
-        }
-
-        private fun keyLabel(rowIndex: Int, column: Int, output: String): String {
-            if (english) return output
-            if (shifted && rowIndex == 0 && column in 1..10) return output
-            return roman[output] ?: shortSymbolLabels[output] ?: output
         }
 
         private fun drawWrappedDetail(canvas: Canvas, text: String, centerX: Float, firstBaseline: Float, maxWidth: Float) {
