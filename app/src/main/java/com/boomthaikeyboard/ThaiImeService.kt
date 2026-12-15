@@ -2,6 +2,11 @@
 package com.boomthaikeyboard
 
 import android.view.WindowManager
+import android.view.Gravity
+import android.widget.PopupWindow
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -260,11 +265,11 @@ class ThaiImeService : InputMethodService() {
                 canvas.drawRect(dst, overlayPaint)
             }
 
-            // Com foto, as teclas ficam translúcidas para deixar o fundo aparecer.
+            // Teclas mais transparentes para a foto aparecer com maior destaque.
             val hasPhoto = backgroundBitmap != null
-            keyPaint.color = if (hasPhoto) 0xC9F1F3F4.toInt() else 0xFFF1F3F4.toInt()
-            specialPaint.color = if (hasPhoto) 0xC9D3D7DC.toInt() else 0xFFD3D7DC.toInt()
-            selectedPaint.color = if (hasPhoto) 0xC9E8EAED.toInt() else 0xFFE8EAED.toInt()
+            keyPaint.color = if (hasPhoto) 0x80F1F3F4.toInt() else 0xFFF1F3F4.toInt()
+            specialPaint.color = if (hasPhoto) 0x88D3D7DC.toInt() else 0xFFD3D7DC.toInt()
+            selectedPaint.color = if (hasPhoto) 0x80E8EAED.toInt() else 0xFFE8EAED.toInt()
 
             val pad = dp(4f)
             if (emojiPanel) {
@@ -368,29 +373,61 @@ class ThaiImeService : InputMethodService() {
             "c" to listOf("ç")
         )
 
-      private fun showAccentPicker(base: String) {
-    val options = portugueseAccents[base.lowercase()] ?: return
-    val upper = base.firstOrNull()?.isUpperCase() == true
-    val display = if (upper) options.map { it.uppercase() } else options
+        private fun showAccentPicker(base: String) {
+            val options = portugueseAccents[base.lowercase()] ?: return
+            val upper = base.firstOrNull()?.isUpperCase() == true
+            val display = if (upper) options.map { it.uppercase() } else options
 
-    val dialog = AlertDialog.Builder(this@ThaiImeService)
-        .setTitle("Acentos de ${base.lowercase()}")
-        .setItems(display.toTypedArray()) { _, which ->
-            val chosen = display[which]
-            currentInputConnection?.commitText(chosen, 1)
-            typedWord += chosen
-            refreshSuggestions()
-            invalidate()
+            val content = LinearLayout(this@ThaiImeService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(7f).toInt(), dp(6f).toInt(), dp(7f).toInt(), dp(6f).toInt())
+                background = GradientDrawable().apply {
+                    setColor(0xFF39474B.toInt())
+                    cornerRadius = dp(22f)
+                }
+                elevation = dp(10f)
+            }
+
+            val popup = PopupWindow(
+                content,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(62f).toInt(),
+                true
+            ).apply {
+                isOutsideTouchable = true
+                setBackgroundDrawable(GradientDrawable().apply {
+                    setColor(0xFF39474B.toInt())
+                    cornerRadius = dp(22f)
+                })
+                elevation = dp(10f)
+            }
+
+            display.forEachIndexed { index, accent ->
+                val item = TextView(this@ThaiImeService).apply {
+                    text = accent
+                    textSize = 23f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFFFFFFFF.toInt())
+                    minWidth = dp(43f).toInt()
+                    layoutParams = LinearLayout.LayoutParams(dp(43f).toInt(), dp(50f).toInt())
+                    setOnClickListener {
+                        currentInputConnection?.commitText(accent, 1)
+                        typedWord += accent
+                        refreshSuggestions()
+                        invalidate()
+                        popup.dismiss()
+                    }
+                }
+                content.addView(item)
+            }
+
+            val location = IntArray(2)
+            getLocationOnScreen(location)
+            val popupWidth = dp((display.size * 43 + 14).toFloat()).toInt()
+            val x = (location[0] + (width - popupWidth) / 2).coerceAtLeast(0)
+            val y = (location[1] + headerHeight + dp(8f)).toInt()
+            popup.showAtLocation(this, Gravity.TOP or Gravity.START, x, y)
         }
-        .setNegativeButton("Cancelar", null)
-        .create()
-
-    dialog.window?.setType(
-        WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
-    )
-
-    dialog.show()
-}
 
         private fun keyOutput(rowIndex: Int, column: Int): String {
             if (english) return rows[rowIndex][column]
