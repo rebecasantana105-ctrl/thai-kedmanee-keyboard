@@ -21,14 +21,18 @@ class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
-        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
+        private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0xB8F1F3F4.toInt()
+}
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF202124.toInt(); typeface = Typeface.create("sans-serif", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
         private val smallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF5F6368.toInt(); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); textAlign = Paint.Align.CENTER
         }
-        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3D7DC.toInt() }
+        private val specialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0xB8D3D7DC.toInt()
+}
         private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8EAED.toInt() }
         private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDADCE0.toInt() }
 
@@ -290,11 +294,6 @@ class ThaiImeService : InputMethodService() {
                         smallPaint.color = 0xFF5F6368.toInt()
                         canvas.drawText(rows[r][c], rect.centerX(), rect.top + dp(11f), smallPaint)
                     }
-
-                    if (english) {
-                        textPaint.textSize = dp(17f)
-                        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        canvas.drawText(value, rect.centerX(), rect.centerY() + dp(6f), textPaint)
                     } else {
                         val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
                         if (romanLabel.isNotEmpty()) {
