@@ -1,6 +1,7 @@
 
 package com.boomthaikeyboard
 
+import android.view.WindowManager
 import android.inputmethodservice.InputMethodService
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -352,22 +353,29 @@ class ThaiImeService : InputMethodService() {
             "c" to listOf("ç")
         )
 
-        private fun showAccentPicker(base: String) {
-            val options = portugueseAccents[base.lowercase()] ?: return
-            val upper = base.firstOrNull()?.isUpperCase() == true
-            val display = if (upper) options.map { it.uppercase() } else options
+      private fun showAccentPicker(base: String) {
+    val options = portugueseAccents[base.lowercase()] ?: return
+    val upper = base.firstOrNull()?.isUpperCase() == true
+    val display = if (upper) options.map { it.uppercase() } else options
 
-            AlertDialog.Builder(this@ThaiImeService)
-                .setTitle("Acentos de ${base.lowercase()}")
-                .setItems(display.toTypedArray()) { _, which ->
-                    val chosen = display[which]
-                    currentInputConnection?.commitText(chosen, 1)
-                    typedWord += chosen
-                    refreshSuggestions()
-                    invalidate()
-                }
-                .show()
+    val dialog = AlertDialog.Builder(this@ThaiImeService)
+        .setTitle("Acentos de ${base.lowercase()}")
+        .setItems(display.toTypedArray()) { _, which ->
+            val chosen = display[which]
+            currentInputConnection?.commitText(chosen, 1)
+            typedWord += chosen
+            refreshSuggestions()
+            invalidate()
         }
+        .setNegativeButton("Cancelar", null)
+        .create()
+
+    dialog.window?.setType(
+        WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
+    )
+
+    dialog.show()
+}
 
         private fun keyOutput(rowIndex: Int, column: Int): String {
             if (english) return rows[rowIndex][column]
@@ -411,20 +419,20 @@ class ThaiImeService : InputMethodService() {
         }
 
         private fun detailFor(char: String): String {
-            val thaiDigits = mapOf(
-                "๑" to "1 · número tailandês um",
-                "๒" to "2 · número tailandês dois",
-                "๓" to "3 · número tailandês três",
-                "๔" to "4 · número tailandês quatro",
-                "๕" to "5 · número tailandês cinco",
-                "๖" to "6 · número tailandês seis",
-                "๗" to "7 · número tailandês sete",
-                "๘" to "8 · número tailandês oito",
-                "๙" to "9 · número tailandês nove",
-                "๐" to "0 · número tailandês zero"
-            )
+           val thaiDigits = mapOf(
+    "๑" to "número 1",
+    "๒" to "número 2",
+    "๓" to "número 3",
+    "๔" to "número 4",
+    "๕" to "número 5",
+    "๖" to "número 6",
+    "๗" to "número 7",
+    "๘" to "número 8",
+    "๙" to "número 9",
+    "๐" to "número 0"
+)
 
-            thaiDigits[char]?.let { return "$char  ·  $it" }
+thaiDigits[char]?.let { return "$char  ·  $it" }
 
             val consonant = consonants[char]
             if (consonant != null) {
