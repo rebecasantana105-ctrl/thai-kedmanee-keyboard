@@ -306,6 +306,17 @@ class ThaiImeService : InputMethodService() {
                         textPaint.textSize = dp(17f)
                         textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         canvas.drawText(value, rect.centerX(), rect.centerY() + dp(6f), textPaint)
+                        if (r == 0 && c in 1..10) {
+    val digit = thaiDigitByColumn[c] ?: ""
+    smallPaint.textSize = dp(9f)
+    smallPaint.color = 0xFF5F6368.toInt()
+    canvas.drawText(
+        digit,
+        rect.centerX(),
+        rect.bottom - dp(4f),
+        smallPaint
+    )
+}
                     } else {
                         val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
                         if (romanLabel.isNotEmpty()) {
