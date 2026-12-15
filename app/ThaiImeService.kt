@@ -1,3 +1,4 @@
+
 package com.boomthaikeyboard
 
 import android.inputmethodservice.InputMethodService
@@ -374,6 +375,20 @@ class ThaiImeService : InputMethodService() {
         }
 
         private fun detailFor(char: String): String {
+            val thaiDigits = mapOf(
+                "๑" to "1 · número tailandês um",
+                "๒" to "2 · número tailandês dois",
+                "๓" to "3 · número tailandês três",
+                "๔" to "4 · número tailandês quatro",
+                "๕" to "5 · número tailandês cinco",
+                "๖" to "6 · número tailandês seis",
+                "๗" to "7 · número tailandês sete",
+                "๘" to "8 · número tailandês oito",
+                "๙" to "9 · número tailandês nove",
+                "๐" to "0 · número tailandês zero"
+            )
+            thaiDigits[char]?.let { return "$char  ·  $it" }
+
             val consonant = consonants[char]
             if (consonant != null) {
                 val p = consonant.split("|")
@@ -545,7 +560,6 @@ class ThaiImeService : InputMethodService() {
                     }
                     else -> {
                         rememberWord(typedWord)
-                        // A tecla de ação solicita a pesquisa do campo; nunca insere quebra de linha.
                         currentInputConnection?.performEditorAction(EditorInfo.IME_ACTION_SEARCH)
                         typedWord = ""
                         previousWord = ""
