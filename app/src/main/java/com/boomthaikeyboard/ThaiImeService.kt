@@ -22,11 +22,6 @@ import android.text.InputType
 class ThaiImeService : InputMethodService() {
     override fun onCreateInputView(): View = KedmaneeView()
 
-    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
-    super.onStartInputView(info)
-    inputView?.invalidate()
-}
-
     private inner class KedmaneeView : View(this@ThaiImeService) {
         private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
