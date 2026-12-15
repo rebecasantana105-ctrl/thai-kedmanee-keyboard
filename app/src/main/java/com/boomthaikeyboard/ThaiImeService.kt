@@ -21,7 +21,16 @@ import android.widget.EditText
 import android.text.InputType
 
 class ThaiImeService : InputMethodService() {
-    override fun onCreateInputView(): View = KedmaneeView()
+    private var keyboardView: KedmaneeView? = null
+
+    override fun onCreateInputView(): View {
+        return KedmaneeView().also { keyboardView = it }
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        keyboardView?.refreshBackground()
+    }
 
     private inner class KedmaneeView : View(this@ThaiImeService) {
         private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF1F3F4.toInt() }
@@ -251,6 +260,12 @@ class ThaiImeService : InputMethodService() {
                 canvas.drawRect(dst, overlayPaint)
             }
 
+            // Com foto, as teclas ficam translúcidas para deixar o fundo aparecer.
+            val hasPhoto = backgroundBitmap != null
+            keyPaint.color = if (hasPhoto) 0xC9F1F3F4.toInt() else 0xFFF1F3F4.toInt()
+            specialPaint.color = if (hasPhoto) 0xC9D3D7DC.toInt() else 0xFFD3D7DC.toInt()
+            selectedPaint.color = if (hasPhoto) 0xC9E8EAED.toInt() else 0xFFE8EAED.toInt()
+
             val pad = dp(4f)
             if (emojiPanel) {
                 drawEmojiPanel(canvas, pad)
@@ -306,17 +321,6 @@ class ThaiImeService : InputMethodService() {
                         textPaint.textSize = dp(17f)
                         textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         canvas.drawText(value, rect.centerX(), rect.centerY() + dp(6f), textPaint)
-                        if (r == 0 && c in 1..10) {
-    val digit = thaiDigitByColumn[c] ?: ""
-    smallPaint.textSize = dp(9f)
-    smallPaint.color = 0xFF5F6368.toInt()
-    canvas.drawText(
-        digit,
-        rect.centerX(),
-        rect.bottom - dp(4f),
-        smallPaint
-    )
-}
                     } else {
                         val romanLabel = roman[value] ?: shortSymbolLabels[value] ?: ""
                         if (romanLabel.isNotEmpty()) {
